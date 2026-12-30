@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/zlg525614-dot/curling-20261229/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 [![reward](https://make.fun/badge/best-curling-game-20261228-2125/zlg525614-dot/curling-20261229/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 
-Button & Broom: a complete top-down curling match against the House AI — 4 ends, hammer, guards, takeouts, curl and sweeping with a brush trail, in one static HTML file.
+ICE CROWN v3: a competitive top-down curling match against AI — 4 ends, hammer, aim/power/curl controls, sweeping, house magnifier and live scoring, in one static HTML file.
 
 ## Run it
 

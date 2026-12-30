@@ -1,475 +1,1887 @@
-<!doctype html>
-<html lang="en">
+
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Button &amp; Broom — Curling</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ICE CROWN v3 — 竞技冰壶大师 | Competitive Curling</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#0b1622;font-family:Georgia,'Times New Roman',serif}
-  #game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
-  #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  :root {
+    --bg: #07101f;
+    --panel: #0d1930;
+    --panel-2: #142442;
+    --border: rgba(148, 197, 255, 0.18);
+    --text: #eef6ff;
+    --muted: #8ea7c7;
+    --red: #e63946;
+    --yellow: #f4b942;
+    --accent: #38bdf8;
+    --green: #22c55e;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+    background: radial-gradient(circle at 50% 0%, #12274c 0%, var(--bg) 68%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  #app {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: 100%; height: 100dvh; overflow: hidden;
+  }
+  #app > * { min-height: 0; }
+
+  /* ===== ROW 1: TOP BAR ===== */
+  header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    background: rgba(10, 19, 37, 0.96);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .brand-logo {
+    width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+    background: conic-gradient(var(--red) 0 180deg, var(--yellow) 180deg 360deg);
+    border: 2px solid #cbd5e1; position: relative;
+  }
+  .brand-logo::after {
+    content: ""; position: absolute; inset: 5px; border-radius: 50%;
+    background: #0f172a; border: 2px solid #fff;
+  }
+  .brand-title { font-size: 14px; font-weight: 800; letter-spacing: 0.4px; line-height: 1.1; }
+  .brand-sub { font-size: 10px; color: var(--accent); font-weight: 600; }
+
+  .scoreboard-wrap { display: flex; justify-content: center; align-items: center; min-width: 0; overflow: hidden; }
+  .scoreboard {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 2px 6px; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  }
+  .scoreboard::-webkit-scrollbar { display: none; }
+  .sb-table { border-collapse: collapse; font-size: 11px; text-align: center; white-space: nowrap; }
+  .sb-table th, .sb-table td { padding: 1px 6px; border-right: 1px solid rgba(255,255,255,0.07); }
+  .sb-table th { color: var(--muted); font-weight: 600; font-size: 10px; }
+  .sb-table td:last-child, .sb-table th:last-child { border-right: none; }
+  .sb-team { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot.red { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .dot.yellow { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+  .hammer-tag {
+    font-size: 9px; padding: 0 4px; border-radius: 3px;
+    background: rgba(56, 189, 248, 0.22); color: #7dd3fc; font-weight: 700;
+  }
+  .sb-total { font-size: 12px; font-weight: 800; color: #fff; background: rgba(255,255,255,0.06); }
+  .sb-cur { background: rgba(56, 189, 248, 0.16); color: #bae6fd; font-weight: 700; }
+
+  .top-actions { display: flex; align-items: center; gap: 5px; }
+  .btn {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 7px;
+    padding: 5px 9px; font-size: 11px; font-weight: 700;
+    cursor: pointer; transition: background 0.14s, border-color 0.14s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: #1e345e; border-color: rgba(56, 189, 248, 0.5); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.primary { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: #38bdf8; color: #fff; }
+  .btn.danger { background: rgba(230, 57, 70, 0.18); border-color: rgba(230, 57, 70, 0.45); color: #fca5a5; }
+  .btn.sweep-active {
+    background: linear-gradient(135deg, #0ea5e9, #10b981);
+    border-color: #7dd3fc; color: #fff;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+  }
+
+  /* ===== ROW 2: STAGE (Centered Wide Sheet + Corner Loupe) ===== */
+  .stage-wrap {
+    position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0;
+    background: #060d1b; overflow: hidden;
+  }
+  #gameCanvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+
+  .toast {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%) translateY(-8px);
+    background: rgba(11, 20, 39, 0.95); border: 1px solid rgba(56, 189, 248, 0.6);
+    color: #e0f2fe; padding: 6px 15px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55); z-index: 20; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Floating Top-Left Live House Distance Card (Never blocks centered sheet) */
+  .house-overlay {
+    position: absolute; top: 10px; left: 10px; width: 184px;
+    background: rgba(13, 25, 48, 0.86); border: 1px solid var(--border);
+    border-radius: 9px; padding: 7px 9px; pointer-events: none; z-index: 8;
+    backdrop-filter: blur(4px);
+  }
+  .ho-title {
+    font-size: 10px; font-weight: 700; color: var(--muted);
+    display: flex; justify-content: space-between; margin-bottom: 4px;
+  }
+  .ho-list { font-size: 11px; color: #cbd5e1; line-height: 1.45; }
+
+  /* Floating Top-Right Loupe Toggle */
+  .loupe-toggle {
+    position: absolute; top: 10px; right: 10px; z-index: 12;
+    padding: 4px 8px; font-size: 10px;
+  }
+
+  /* ===== ROW 3: COMPACT 3-COLUMN BOTTOM CONTROL DOCK (~172px) ===== */
+  footer.dock {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 8px 12px;
+    display: grid;
+    grid-template-columns: 1.05fr 1.3fr 1.35fr;
+    gap: 10px;
+    align-items: stretch;
+    z-index: 10;
+  }
+  .dock-col {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 9px; padding: 8px 10px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+    min-width: 0;
+  }
+  .turn-pill {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: rgba(7, 16, 31, 0.72); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 700;
+  }
+  .rack-row { display: flex; align-items: center; justify-content: space-between; font-size: 11px; }
+  .rack-dots { display: flex; gap: 3px; }
+  .rack-stone {
+    width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #cbd5e1;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .rack-stone.red { background: var(--red); }
+  .rack-stone.yellow { background: var(--yellow); }
+  .rack-stone.used { opacity: 0.16; transform: scale(0.78); }
+
+  .mini-keys { font-size: 10px; color: var(--muted); line-height: 1.35; }
+  .mini-keys kbd {
+    background: #081020; border: 1px solid rgba(255,255,255,0.18); border-radius: 3px;
+    padding: 0 3px; color: #e2e8f0; font-size: 9px; font-family: monospace;
+  }
+
+  .ctrl-label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: #cbd5e1; font-weight: 600; margin-bottom: 2px;
+  }
+  .ctrl-label strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 5px; margin: 2px 0; }
+
+  .seg-group { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .seg-group.four { grid-template-columns: repeat(4, 1fr); }
+  .seg-btn {
+    padding: 4px 3px; font-size: 10px; font-weight: 700; border-radius: 6px;
+    background: rgba(11, 20, 39, 0.85); color: var(--muted);
+    border: 1px solid var(--border); cursor: pointer;
+  }
+  .seg-btn.active { background: rgba(56, 189, 248, 0.25); color: #fff; border-color: var(--accent); }
+  .seg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .power-meter {
+    position: relative; height: 18px; border-radius: 6px; overflow: hidden;
+    background: #081020; border: 1px solid var(--border); margin: 2px 0;
+  }
+  .power-zones {
+    position: absolute; inset: 0; display: flex; font-size: 9px; font-weight: 700;
+    color: rgba(255,255,255,0.65); pointer-events: none; z-index: 2;
+  }
+  .power-zones span {
+    display: flex; align-items: center; justify-content: center;
+    border-right: 1px dashed rgba(255,255,255,0.2);
+  }
+  .power-fill {
+    height: 100%; width: 50%;
+    background: linear-gradient(90deg, #38bdf8 0%, #22c55e 46%, #f59e0b 76%, #ef4444 100%);
+  }
+
+  .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .throw-btn { width: 100%; padding: 8px 6px; font-size: 12px; font-weight: 800; border-radius: 8px; }
+  .throw-btn.charging {
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    border-color: #fde047; color: #fff;
+  }
+  .sweep-box {
+    display: none; align-items: center; gap: 8px;
+    background: rgba(8, 16, 32, 0.85); border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 8px; padding: 4px 8px;
+  }
+  .sweep-box.active { display: flex; }
+  .sweep-meter { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .sweep-bar-bg { width: 100%; height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+  .sweep-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #38bdf8, #22c55e); }
+
+  /* ===== MODALS (Always Centered & Viewport-Safe) ===== */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(4, 9, 20, 0.78);
+    backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center;
+    z-index: 40; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 420px; max-height: calc(100dvh - 28px); overflow-y: auto;
+    background: var(--panel); border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 14px; padding: 18px 20px; box-shadow: 0 18px 50px rgba(0,0,0,0.65);
+  }
+  .modal h2 { margin: 0 0 6px; font-size: 18px; }
+  .modal p { margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .form-grid { display: grid; gap: 10px; margin-bottom: 14px; }
+  .form-field label { display: block; font-size: 11px; color: #cbd5e1; font-weight: 600; margin-bottom: 4px; }
+  .form-field select {
+    width: 100%; padding: 7px 9px; border-radius: 7px;
+    background: #081020; color: #fff; border: 1px solid var(--border); font-size: 12px;
+  }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .score-summary {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    background: #081020; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; margin: 10px 0 14px; text-align: center;
+  }
+  .score-big { font-size: 28px; font-weight: 900; }
+  .steal-badge {
+    display: inline-block; margin-bottom: 8px; padding: 3px 10px; border-radius: 999px;
+    background: rgba(245, 158, 11, 0.2); border: 1px solid #f59e0b; color: #fde047;
+    font-size: 11px; font-weight: 800;
+  }
+
+  @media (max-width: 820px) {
+    .brand-sub, .house-overlay { display: none; }
+    footer.dock { grid-template-columns: 1fr 1fr; padding: 6px 8px; gap: 6px; }
+    .dock-col.col-status { grid-column: 1 / -1; flex-direction: row; align-items: center; }
+    .mini-keys { display: none; }
+  }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Button and Broom curling: aim with the mouse, drag to set weight, release to deliver, sweep to carry the stone"></canvas>
-<p id="status" role="status" aria-live="polite"></p>
+<div id="app">
+  <!-- ROW 1: TOP HEADER & SCOREBOARD -->
+  <header>
+    <div class="brand">
+      <div class="brand-logo"></div>
+      <div>
+        <div class="brand-title">ICE CROWN</div>
+        <div class="brand-sub">竞技冰壶 v3</div>
+      </div>
+    </div>
+
+    <div class="scoreboard-wrap">
+      <div class="scoreboard">
+        <table class="sb-table" id="scoreTable"></table>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn" id="btnSound" title="音效开关">🔊</button>
+      <button class="btn" id="btnPause" title="暂停/继续 (P)">⏸ 暂停</button>
+      <button class="btn" id="btnSettings" title="赛制与模式设置">⚙ 新比赛</button>
+      <button class="btn danger" id="btnRestart" title="重开当前赛制">↻ 重开</button>
+    </div>
+  </header>
+
+  <!-- ROW 2: CENTERED WIDE ICE SHEET + CORNER HOUSE LOUPE -->
+  <div class="stage-wrap" id="stageWrap">
+    <canvas id="gameCanvas"></canvas>
+    <div class="toast" id="toast"></div>
+
+    <div class="house-overlay">
+      <div class="ho-title">
+        <span>大本营测距</span>
+        <span id="liveScoreTag" style="color:#94a3b8;">暂无得分</span>
+      </div>
+      <div class="ho-list" id="measureList">大本营内暂无冰壶</div>
+    </div>
+
+    <button class="btn loupe-toggle" id="btnToggleLoupe" title="显示/隐藏大本营小窗">🔍 放大镜: 开</button>
+  </div>
+
+  <!-- ROW 3: COMPACT 3-COLUMN BOTTOM CONTROL DOCK -->
+  <footer class="dock">
+    <!-- Col 1: Turn, Remaining Stones & Shortcuts -->
+    <div class="dock-col col-status">
+      <div class="turn-pill">
+        <span style="display:flex;align-items:center;gap:6px;">
+          <span class="dot red" id="turnDot"></span>
+          <span id="turnText">红队投壶</span>
+        </span>
+        <span id="endBadge" style="font-size:11px;color:#7dd3fc;">第 1/4 局</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <div class="rack-row">
+          <span class="sb-team"><span class="dot red"></span>红队</span>
+          <div class="rack-dots" id="rackRed"></div>
+        </div>
+        <div class="rack-row">
+          <span class="sb-team"><span class="dot yellow"></span><span id="p2NameLabel">黄AI(竞技)</span></span>
+          <div class="rack-dots" id="rackYellow"></div>
+        </div>
+      </div>
+      <div class="mini-keys">
+        <kbd>拖动冰面</kbd>/<kbd>A·D</kbd> 瞄准 · <kbd>W·S</kbd> 力度 · <kbd>Q·E</kbd> 旋度<br>
+        <kbd>Space</kbd> 蓄力/刷冰 · <kbd>Enter</kbd> 定力投 · <kbd>P</kbd> 暂停
+      </div>
+    </div>
+
+    <!-- Col 2: Aim & Spin/Curl -->
+    <div class="dock-col">
+      <div>
+        <div class="ctrl-label">
+          <span>瞄准偏移 (点击/拖动冰面只改瞄准)</span>
+          <strong id="aimVal">+0.00 m</strong>
+        </div>
+        <input type="range" id="aimSlider" min="-3.15" max="3.15" step="0.01" value="0" />
+      </div>
+
+      <div>
+        <div class="ctrl-label">
+          <span>旋转方向与弧度 (Q / E)</span>
+          <strong id="spinSummary">↻ 右拐 · 标准</strong>
+        </div>
+        <div class="seg-group" style="margin-bottom:4px;">
+          <button class="seg-btn" id="btnCCW">↺ 逆时针 (左拐)</button>
+          <button class="seg-btn active" id="btnCW">↻ 顺时针 (右拐)</button>
+        </div>
+        <div class="seg-group four">
+          <button class="seg-btn" data-curl="0">直球</button>
+          <button class="seg-btn" data-curl="1">微弧</button>
+          <button class="seg-btn active" data-curl="2">标准</button>
+          <button class="seg-btn" data-curl="3">强弧</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Col 3: Power, Throw & Live Sweeping Switch -->
+    <div class="dock-col">
+      <div>
+        <div class="ctrl-label">
+          <span>投壶力度 (W·S / Space 蓄力)</span>
+          <strong id="powerVal">62% · 进营</strong>
+        </div>
+        <div class="power-meter">
+          <div class="power-zones">
+            <span style="width:42%">防守</span>
+            <span style="width:24%">进营</span>
+            <span style="width:34%">击打</span>
+          </div>
+          <div class="power-fill" id="powerFill"></div>
+        </div>
+        <input type="range" id="powerSlider" min="25" max="100" step="0.5" value="62" />
+      </div>
+
+      <!-- Aim Mode Buttons -->
+      <div class="action-row" id="throwRow">
+        <button class="btn primary throw-btn" id="btnChargeThrow">🎯 按住蓄力投</button>
+        <button class="btn throw-btn" id="btnInstantThrow">⚡ Enter 定力投</button>
+      </div>
+
+      <!-- Moving Mode Sweeping Panel (Replaces Throw Buttons In-Place) -->
+      <div class="sweep-box" id="sweepBox">
+        <div class="sweep-meter">
+          <div class="ctrl-label" style="margin:0;">
+            <span style="color:#7dd3fc;">🧹 刷冰体力 (减摩+拉直)</span>
+            <strong id="sweepPctText">100%</strong>
+          </div>
+          <div class="sweep-bar-bg"><div class="sweep-bar-fill" id="sweepBarFill"></div></div>
+        </div>
+        <button class="btn sweep-active throw-btn" id="btnSweepHold" style="width:auto;padding:7px 14px;">按住刷冰</button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- New Match Settings Modal -->
+<div class="modal-backdrop" id="setupModal">
+  <div class="modal">
+    <h2>🥌 新比赛设置</h2>
+    <p>自定义对战模式、AI 难度、局数、每局壶数与自由防守区规则。</p>
+    <div class="form-grid">
+      <div class="form-field">
+        <label>对战模式</label>
+        <select id="optMode">
+          <option value="ai" selected>人机对战 (红队 vs 黄队 AI)</option>
+          <option value="pvp">本地双人轮流 (红队 vs 黄队)</option>
+        </select>
+      </div>
+      <div class="form-field" id="aiDiffRow">
+        <label>AI 难度</label>
+        <select id="optDiff">
+          <option value="easy">休闲 (较大误差，适合新手)</option>
+          <option value="medium" selected>竞技 (攻守兼备，中等精度)</option>
+          <option value="hard">大师 (物理推演 + 精准刷冰)</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="form-field">
+          <label>总局数 (Ends)</label>
+          <select id="optEnds">
+            <option value="3">3 局</option>
+            <option value="4" selected>4 局 (默认)</option>
+            <option value="6">6 局</option>
+            <option value="8">8 局</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>每局每方壶数</label>
+          <select id="optStones">
+            <option value="4">4 壶</option>
+            <option value="6" selected>6 壶 (默认)</option>
+            <option value="8">8 壶</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label>自由防守区 (Free Guard Zone)</label>
+        <select id="optFgz">
+          <option value="off" selected>关闭 (休闲规则)</option>
+          <option value="on">开启 (每局前4壶不可击出对手防守壶)</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="btnCloseSetup">取消</button>
+      <button class="btn primary" id="btnStartMatch">开始新比赛</button>
+    </div>
+  </div>
+</div>
+
+<!-- End / Match Summary Modal -->
+<div class="modal-backdrop" id="endModal">
+  <div class="modal">
+    <div id="stealBadgeWrap" style="display:none;"><span class="steal-badge">🔥 STEAL 偷分成功！</span></div>
+    <h2 id="endModalTitle">第 1 局结束</h2>
+    <p id="endModalDesc"></p>
+    <div class="score-summary">
+      <div>
+        <div style="font-size:11px;color:#fca5a5;font-weight:700;">红队</div>
+        <div class="score-big" style="color:var(--red);" id="sumRed">0</div>
+      </div>
+      <div style="color:var(--muted);font-weight:800;">VS</div>
+      <div>
+        <div style="font-size:11px;color:#fde047;font-weight:700;" id="sumP2Label">黄队</div>
+        <div class="score-big" style="color:var(--yellow);" id="sumYellow">0</div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="btnEndRestart">重新开赛</button>
+      <button class="btn primary" id="btnNextEnd">进入下一局 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pause Modal -->
+<div class="modal-backdrop" id="pauseModal">
+  <div class="modal" style="max-width:320px;text-align:center;">
+    <h2>⏸ 比赛已暂停</h2>
+    <p>按 P 或点击继续即可恢复冰面物理。</p>
+    <div class="modal-actions" style="justify-content:center;">
+      <button class="btn" id="btnPauseRestart">重新开始</button>
+      <button class="btn primary" id="btnResume">继续游戏</button>
+    </div>
+  </div>
+</div>
+
 <script>
-'use strict';
-/* Button & Broom — a complete top-down curling match.
-   You (crimson) vs the House (gold). 4 ends, 4 stones each per end,
-   hammer alternates to the team that did not score.
-   Aim: mouse. Weight: hold & drag back, release to deliver.
-   Curl: A/D or arrow keys before release. Sweep: move the mouse
-   fast (or hold SPACE) while your stone runs — sweeping cuts
-   friction and straightens the curl, leaving a brush trail. */
-const cv=document.getElementById('game'),ctx=cv.getContext('2d');
-const statusEl=document.getElementById('status');
-let W=1280,H=720,DPR=1;
-function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=window.innerWidth;H=window.innerHeight;
-  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);layout();}
-window.addEventListener('resize',resize);
+(() => {
+  'use strict';
 
-/* Sheet geometry in metres-ish units, mapped to pixels by layout(). */
-const SHEET={len:44.5,wid:4.75,teeX:38.5,hackX:3.2,hogX:31.5,backX:42.2,houseR:1.83,stoneR:0.145};
-let S=20,SY=44,OX=0,OY=0; // px per metre (y stretched for a readable sheet), origin
-function layout(){const top=118,bot=60;S=(W-90)/SHEET.len;
-  SY=Math.min(64,(H-top-bot)/(SHEET.wid+1.7));
-  OX=(W-SHEET.len*S)/2;OY=top+((H-top-bot)-(SHEET.wid+1.7)*SY)/2+0.85*SY;}
-const X=m=>OX+m*S, Y=m=>OY+(m+SHEET.wid/2)*SY, R=m=>m*S;
+  // ==================== WIDE OVERHEAD SHEET GEOMETRY ====================
+  const SHEET_W = 7.4;          // Wide, bold playable ice sheet (x in [-3.7, +3.7])
+  const HALF_W = SHEET_W / 2;
+  const RELEASE_Y = 1.8;        // Delivery release line
+  const NEAR_HOG_Y = 4.2;       // Near hog line
+  const FAR_HOG_Y = 13.4;       // Far hog line (must fully cross)
+  const TEE_Y = 18.2;           // House center (button)
+  const BACK_Y = 20.5;          // Back line (fully past = out)
+  const SHEET_LEN = 21.5;       // Aspect ~1:2.9 -> generous wide sheet on 1080x1097 & 1280x800
 
-/* Deterministic ice pebble texture. */
-let seed=1234567;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
-const pebbles=[];for(let i=0;i<2600;i++)pebbles.push([rnd()*SHEET.len,(rnd()-0.5)*SHEET.wid,rnd()]);
-const scratches=[];for(let i=0;i<130;i++)scratches.push([rnd()*SHEET.len,(rnd()-0.5)*SHEET.wid,rnd()*6.28,0.4+rnd()*1.6]);
+  const R12 = 2.65;             // 12-ft ring radius
+  const R8  = 1.77;             // 8-ft ring radius
+  const R4  = 0.88;             // 4-ft ring radius
+  const RBTN = 0.24;            // Button radius
+  const SR  = 0.21;             // Stone radius
 
-const TEAMS=[{name:'YOU',color:'#b3202c',dark:'#7c1420',light:'#e2545f'},
-             {name:'HOUSE',color:'#c89212',dark:'#8a6408',light:'#eec25a'}];
-const ENDS=4,STONES=4;
-let stones=[],trail=[],spray=[];
-let state='aim'; // aim | run | settle | endcard | over
-let endNo=1,hammer=0,turn=0,thrown=[0,0],score=[0,0],endScores=[];
-let aimY=0,curlDir=1,dragging=false,dragStart=null,power=0;
-let mouse={x:0,y:0,px:0,py:0,speed:0};
-let sweepHeat=0,message='',messageT=0,shake=0,time=0;
-let aiTimer=0,lastScorer=null;
+  const BASE_FRICTION = 0.42;   // m/s^2 ice friction deceleration
+  const SWEEP_FRIC_MULT = 0.66; // Sweeping reduces friction by 34%
+  const SWEEP_CURL_MULT = 0.48; // Sweeping straightens curl by 52%
+  const RESTITUTION = 0.90;     // Granite collision elasticity
+  const CURL_LEVELS = [0, 0.036, 0.072, 0.120];
+  const CURL_NAMES = ['直球', '微弧', '标准', '强弧'];
+  const SUBSTEPS = 8;
 
-function say(m){message=m;messageT=3.2;statusEl.textContent=m;}
-function newEnd(){stones=[];trail=[];spray=[];thrown=[0,0];
-  turn=1-hammer;state='aim';power=0;aimY=0;
-  say('End '+endNo+' — '+(hammer===0?'you hold the hammer':'the House holds the hammer'));}
-function newMatch(){endNo=1;hammer=0;score=[0,0];endScores=[];newEnd();}
-function curTeam(){return turn;}
-function deliveryStone(){return{x:SHEET.hackX,y:0,vx:0,vy:0,team:turn,moving:false,spin:curlDir};}
-function stonesLeft(t){return STONES-thrown[t];}
+  // ==================== PROCEDURAL WEB AUDIO (Zero External Files) ====================
+  const Sound = (() => {
+    let ac = null, enabled = true;
+    let slideGain = null, slideFilt = null, sweepGain = null;
 
-/* ---- audio: tiny synth, no assets ---- */
-let AC=null;
-function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}return AC;}
-function tone(f,d,type,g,slide){const ac=audio();if(!ac)return;const o=ac.createOscillator(),gn=ac.createGain();
-  o.type=type||'sine';o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(slide,ac.currentTime+d);
-  gn.gain.setValueAtTime(g||0.06,ac.currentTime);gn.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+d);
-  o.connect(gn).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}
-function clack(v){tone(1900+Math.random()*500,0.07,'triangle',Math.min(0.16,0.03+v*0.05),700);
-  tone(320,0.09,'sine',Math.min(0.1,v*0.04),140);}
-function whoosh(){tone(500,0.5,'sawtooth',0.015,900);}
+    function init() {
+      if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      ac = new Ctx();
 
-/* ---- delivery ---- */
-function deliver(team,angle,speed,spin){
-  const st={x:SHEET.hackX,y:0,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
-            team:team,moving:true,spin:spin,trailPts:[]};
-  stones.push(st);thrown[team]++;state='run';sweepHeat=0;whoosh();
-  return st;}
-function playerDeliver(){
-  const targetY=aimY,dx=SHEET.teeX-SHEET.hackX;
-  const angle=Math.atan2(targetY,dx);
-  const speed=2.1+power*3.4; // m/s
-  deliver(0,angle,speed,curlDir);power=0;dragging=false;}
-function aiDeliver(){
-  /* House AI: pick a target — draw to button, guard, or takeout. */
-  const mine=stones.filter(s=>s.team===1),theirs=stones.filter(s=>s.team===0);
-  const inHouse=s=>Math.hypot(s.x-SHEET.teeX,s.y)<SHEET.houseR+SHEET.stoneR;
-  const best=counting().best;
-  let tx=SHEET.teeX+(rnd()-0.5)*0.7,ty=(rnd()-0.5)*1.1,weight=1.0;
-  const oppBest=theirs.filter(inHouse).sort((a,b)=>distTee(a)-distTee(b))[0];
-  if(oppBest&&(!best||best.team===0)&&rnd()<0.72){
-    tx=oppBest.x;ty=oppBest.y;weight=1.16+rnd()*0.1;say('The House calls the takeout…');
-  }else if(mine.some(inHouse)&&rnd()<0.5){
-    tx=SHEET.teeX-3.4-rnd();ty=(rnd()-0.5)*1.4;weight=0.86;say('The House throws a guard.');
-  }else say('The House draws to the house…');
-  const dist=Math.hypot(tx-SHEET.hackX,ty);
-  const spin=rnd()<0.5?1:-1;
-  /* compensate curl: aim off-line opposite the bend */
-  const aimOff=-spin*0.55*(weight);
-  const angle=Math.atan2(ty+aimOff,tx-SHEET.hackX)+(rnd()-0.5)*0.0045;
-  const speed=(2.1+ (dist/ (SHEET.teeX-SHEET.hackX))*1.55)*weight*(0.985+rnd()*0.03);
-  deliver(1,angle,speed,spin);}
-function distTee(s){return Math.hypot(s.x-SHEET.teeX,s.y);}
+      const len = ac.sampleRate * 2;
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.04;
+        d[i] = last * 3.5;
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      slideFilt = ac.createBiquadFilter();
+      slideFilt.type = 'bandpass'; slideFilt.frequency.value = 170; slideFilt.Q.value = 1.2;
+      slideGain = ac.createGain(); slideGain.gain.value = 0;
+      src.connect(slideFilt).connect(slideGain).connect(ac.destination);
+      src.start();
 
-/* ---- scoring ---- */
-function counting(){
-  const inH=stones.filter(s=>distTee(s)<=SHEET.houseR+SHEET.stoneR)
-                  .sort((a,b)=>distTee(a)-distTee(b));
-  if(!inH.length)return{team:-1,points:0,best:null,counting:[]};
-  const t=inH[0].team;let pts=0;const list=[];
-  for(const s of inH){if(s.team!==t)break;pts++;list.push(s);}
-  return{team:t,points:pts,best:inH[0],counting:list};}
-function finishEnd(){
-  const c=counting();let label;
-  if(c.team<0){label='Blank end — hammer stays.';}
-  else{score[c.team]+=c.points;label=TEAMS[c.team].name+' scores '+c.points+'.';
-       hammer=1-c.team;}
-  endScores.push(c.team<0?0:(c.team===0?c.points:-c.points));
-  say('End '+endNo+': '+label);
-  if(endNo>=ENDS){state='over';}
-  else{state='endcard';}
-  tone(660,0.25,'sine',0.05,880);}
-function nextTurn(){
-  if(thrown[0]>=STONES&&thrown[1]>=STONES){finishEnd();return;}
-  turn=1-turn;
-  if(stonesLeft(turn)<=0)turn=1-turn;
-  state='aim';power=0;aimY=0;
-  if(turn===1)aiTimer=1.1;
-  const c=counting();
-  if(c.best)say((turn===0?'Your stone':'House stone')+' — '+
-    TEAMS[c.team].name+' counting '+c.points+'.');
-  else say(turn===0?'Your stone — draw to the button.':'House to throw.');}
-
-/* ---- physics ---- */
-function stepPhysics(dt){
-  let anyMoving=false;
-  const sweeping=(state==='run'&&turn===0&&(mouse.speed>900||keys[' ']));
-  sweepHeat+= ((sweeping?1:0)-sweepHeat)*Math.min(1,dt*7);
-  for(const s of stones){
-    const sp=Math.hypot(s.vx,s.vy);
-    if(sp<0.012){s.vx=0;s.vy=0;s.moving=false;continue;}
-    s.moving=true;anyMoving=true;
-    /* friction: base decel, sweeping cuts it for the running stone */
-    let dec=0.115;
-    const isRun=(s===stones[stones.length-1]&&state==='run');
-    if(isRun&&s.team===0)dec*= (1-0.42*sweepHeat);
-    if(isRun&&s.team===1)dec*=0.94; // House sweeps its own, a touch
-    const nsp=Math.max(0,sp-dec*dt);
-    s.vx*=nsp/sp;s.vy*=nsp/sp;
-    /* curl: lateral bend grows as the stone slows */
-    const curlK=0.028*s.spin*(1.6-Math.min(1.4,sp))* (isRun&&s.team===0?(1-0.55*sweepHeat):1);
-    const px=-s.vy/sp,py=s.vx/sp;
-    s.vx+=px*curlK*dt*sp;s.vy+=py*curlK*dt*sp;
-    s.x+=s.vx*dt;s.y+=s.vy*dt;
-    if(isRun){
-      s.trailPts.push([s.x,s.y]);
-      if(sweepHeat>0.25&&Math.random()<0.8)
-        trail.push({x:s.x+0.25,y:s.y+(Math.random()-0.5)*0.5,a:0.5*sweepHeat,r:0.10+Math.random()*0.14});
-      if(Math.random()<0.5)spray.push({x:s.x,y:s.y,vx:-s.vx*0.15+(Math.random()-0.5)*0.4,
-        vy:(Math.random()-0.5)*0.5,life:0.5});
+      const sbuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const sd = sbuf.getChannelData(0);
+      for (let i = 0; i < sd.length; i++) sd[i] = (Math.random() * 2 - 1) * 0.45;
+      const ssrc = ac.createBufferSource();
+      ssrc.buffer = sbuf; ssrc.loop = true;
+      const sf = ac.createBiquadFilter();
+      sf.type = 'highpass'; sf.frequency.value = 1500;
+      sweepGain = ac.createGain(); sweepGain.gain.value = 0;
+      ssrc.connect(sf).connect(sweepGain).connect(ac.destination);
+      ssrc.start();
     }
-    /* side boards: stone is out of play */
-    if(Math.abs(s.y)>SHEET.wid/2+0.1||s.x>SHEET.len-0.2||s.x<0.4){
-      s.out=true;s.vx=0;s.vy=0;s.moving=false;}
+
+    function setSlide(speed, sweeping) {
+      if (!ac || !enabled) {
+        if (slideGain) slideGain.gain.setTargetAtTime(0, ac.currentTime, 0.04);
+        if (sweepGain) sweepGain.gain.setTargetAtTime(0, ac.currentTime, 0.04);
+        return;
+      }
+      const vol = speed > 0.04 ? Math.min(0.20, speed * 0.036) : 0;
+      slideGain.gain.setTargetAtTime(vol, ac.currentTime, 0.04);
+      slideFilt.frequency.setTargetAtTime(110 + speed * 45, ac.currentTime, 0.05);
+      const sw = (sweeping && speed > 0.08) ? (0.065 + 0.035 * Math.sin(performance.now() * 0.036)) : 0;
+      sweepGain.gain.setTargetAtTime(Math.max(0, sw), ac.currentTime, 0.03);
+    }
+
+    function clack(intensity) {
+      if (!ac || !enabled) return;
+      const now = ac.currentTime;
+      const v = Math.min(1, Math.max(0.15, intensity / 3.4));
+      const g = ac.createGain();
+      const o1 = ac.createOscillator(), o2 = ac.createOscillator();
+      o1.type = 'triangle'; o2.type = 'sine';
+      o1.frequency.setValueAtTime(500 + v * 260, now);
+      o1.frequency.exponentialRampToValueAtTime(115, now + 0.075);
+      o2.frequency.setValueAtTime(1420 + v * 360, now);
+      o2.frequency.exponentialRampToValueAtTime(320, now + 0.045);
+      g.gain.setValueAtTime(0.30 * v, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      o1.connect(g); o2.connect(g); g.connect(ac.destination);
+      o1.start(now); o2.start(now); o1.stop(now + 0.1); o2.stop(now + 0.1);
+    }
+
+    function chime(freqs) {
+      if (!ac || !enabled) return;
+      const now = ac.currentTime;
+      freqs.forEach((f, idx) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.001, now + idx * 0.09);
+        g.gain.linearRampToValueAtTime(0.11, now + idx * 0.09 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.34);
+        o.connect(g).connect(ac.destination);
+        o.start(now + idx * 0.09); o.stop(now + idx * 0.09 + 0.36);
+      });
+    }
+
+    return {
+      init, setSlide, clack, chime,
+      toggle() { enabled = !enabled; if (!enabled) setSlide(0, false); return enabled; }
+    };
+  })();
+
+  // ==================== GAME STATE ====================
+  const state = {
+    mode: 'ai',
+    diff: 'medium',
+    totalEnds: 4,
+    stonesPerTeam: 6,
+    fgzEnabled: false,
+    showLoupe: true,
+
+    end: 1,
+    isExtraEnd: false,
+    hammer: 1,
+    turnTeam: 0,
+    thrownCount: [0, 0],
+    scores: [],
+    totals: [0, 0],
+
+    phase: 'aim',
+    paused: false,
+    turnToken: 0,
+    shotElapsed: 0,
+
+    aimX: 0.00,          // Default 0.00 m
+    spinDir: 1,          // 1 = CW (right), -1 = CCW (left)
+    curlLevel: 2,        // Standard curl
+    power: 62,           // Default 62% -> lands cleanly inside House (Draw)
+    chargeDir: 1,
+
+    stones: [],
+    activeStone: null,
+    preShotSnapshot: null,
+    sweeping: false,
+    sweepEnergy: 100,
+    aiSweepTargetY: 0,
+    aiWillSweep: false,
+
+    particles: [],
+    ripples: [],
+    shake: 0,
+    icePattern: null,
+    nextStoneId: 1
+  };
+
+  // ==================== DOM ELEMENTS ====================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const stageWrap = document.getElementById('stageWrap');
+  const scoreTable = document.getElementById('scoreTable');
+  const turnDot = document.getElementById('turnDot');
+  const turnText = document.getElementById('turnText');
+  const endBadge = document.getElementById('endBadge');
+  const toastEl = document.getElementById('toast');
+
+  const rackRed = document.getElementById('rackRed');
+  const rackYellow = document.getElementById('rackYellow');
+  const p2NameLabel = document.getElementById('p2NameLabel');
+  const aimSlider = document.getElementById('aimSlider');
+  const aimVal = document.getElementById('aimVal');
+  const spinSummary = document.getElementById('spinSummary');
+  const powerSlider = document.getElementById('powerSlider');
+  const powerVal = document.getElementById('powerVal');
+  const powerFill = document.getElementById('powerFill');
+  const btnCCW = document.getElementById('btnCCW');
+  const btnCW = document.getElementById('btnCW');
+  const throwRow = document.getElementById('throwRow');
+  const sweepBox = document.getElementById('sweepBox');
+  const sweepBarFill = document.getElementById('sweepBarFill');
+  const sweepPctText = document.getElementById('sweepPctText');
+  const btnChargeThrow = document.getElementById('btnChargeThrow');
+  const btnInstantThrow = document.getElementById('btnInstantThrow');
+  const btnSweepHold = document.getElementById('btnSweepHold');
+  const btnToggleLoupe = document.getElementById('btnToggleLoupe');
+  const measureList = document.getElementById('measureList');
+  const liveScoreTag = document.getElementById('liveScoreTag');
+
+  const setupModal = document.getElementById('setupModal');
+  const endModal = document.getElementById('endModal');
+  const pauseModal = document.getElementById('pauseModal');
+  const optMode = document.getElementById('optMode');
+  const aiDiffRow = document.getElementById('aiDiffRow');
+
+  let toastTimer = null;
+  function showToast(msg, ms = 2100) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
   }
-  /* collisions: equal mass elastic with restitution */
-  for(let i=0;i<stones.length;i++)for(let j=i+1;j<stones.length;j++){
-    const a=stones[i],b=stones[j];if(a.out||b.out)continue;
-    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),min=SHEET.stoneR*2;
-    if(d>0&&d<min){
-      const nx=dx/d,ny=dy/d,overlap=(min-d)/2;
-      a.x-=nx*overlap;a.y-=ny*overlap;b.x+=nx*overlap;b.y+=ny*overlap;
-      const rvx=b.vx-a.vx,rvy=b.vy-a.vy,vn=rvx*nx+rvy*ny;
-      if(vn<0){const e=0.92,imp=-(1+e)*vn/2;
-        a.vx-=imp*nx;a.vy-=imp*ny;b.vx+=imp*nx;b.vy+=imp*ny;
-        clack(Math.abs(vn));shake=Math.min(4,Math.abs(vn)*2.2);
-        for(let k=0;k<8;k++)spray.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,
-          vx:(Math.random()-0.5)*1.2,vy:(Math.random()-0.5)*1.2,life:0.4});}
-    }}
-  stones=stones.filter(s=>!s.out);
-  for(const t of trail)t.a-=dt*0.16;
-  trail=trail.filter(t=>t.a>0.02);
-  for(const p of spray){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
-  spray=spray.filter(p=>p.life>0);
-  if(state==='run'&&!anyMoving){
-    /* hog-line rule: a delivered stone that stops short of the hog
-       line without touching another stone is removed */
-    const last=stones[stones.length-1];
-    if(last&&last.x<SHEET.hogX&&stones.length===thrown[0]+thrown[1]){
-      stones.pop();say('Hogged! Stone removed — it never crossed the hog line.');}
-    state='settle';setTimeout(()=>{if(state==='settle')nextTurn();},650);}
-}
-/* ---- drawing ---- */
-function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
-  ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
-function drawStone(s,ghost){
-  const x=X(s.x),y=Y(s.y),r=Math.max(9,SY*SHEET.stoneR*1.55);
-  ctx.save();if(ghost)ctx.globalAlpha=0.85;
-  ctx.fillStyle='rgba(20,40,60,0.28)';
-  ctx.beginPath();ctx.ellipse(x+2,y+r*0.55,r*1.02,r*0.42,0,0,6.29);ctx.fill();
-  const g=ctx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.15,x,y,r);
-  g.addColorStop(0,'#f4f6f8');g.addColorStop(0.55,'#c9d2da');g.addColorStop(1,'#8d9aa6');
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,6.29);ctx.fill();
-  ctx.strokeStyle='rgba(60,75,90,0.55)';ctx.lineWidth=1;ctx.stroke();
-  ctx.strokeStyle='rgba(90,105,120,0.5)';
-  ctx.beginPath();ctx.arc(x,y,r*0.78,0,6.29);ctx.stroke();
-  const t=TEAMS[s.team];
-  const hg=ctx.createRadialGradient(x-r*0.2,y-r*0.25,r*0.1,x,y,r*0.62);
-  hg.addColorStop(0,t.light);hg.addColorStop(1,t.dark);
-  ctx.fillStyle=hg;ctx.beginPath();ctx.arc(x,y,r*0.60,0,6.29);ctx.fill();
-  ctx.fillStyle='rgba(255,255,255,0.85)';
-  ctx.save();ctx.translate(x,y);ctx.rotate((s.spin||1)*0.7);
-  roundRect(-r*0.42,-r*0.13,r*0.84,r*0.26,r*0.13);ctx.fill();ctx.restore();
-  ctx.fillStyle=t.dark;ctx.beginPath();ctx.arc(x,y,r*0.14,0,6.29);ctx.fill();
-  ctx.restore();}
-function drawSheet(){
-  /* apron */
-  const ag=ctx.createLinearGradient(0,0,0,H);
-  ag.addColorStop(0,'#10263c');ag.addColorStop(0.5,'#16324e');ag.addColorStop(1,'#0b1c2e');
-  ctx.fillStyle=ag;ctx.fillRect(0,0,W,H);
-  /* boards */
-  ctx.fillStyle='#274b6b';
-  roundRect(X(-0.7),Y(-SHEET.wid/2-0.85),R(SHEET.len+1.4),(SHEET.wid+1.7)*SY,14);ctx.fill();
-  ctx.fillStyle='#1d3c58';
-  roundRect(X(-0.45),Y(-SHEET.wid/2-0.6),R(SHEET.len+0.9),(SHEET.wid+1.2)*SY,10);ctx.fill();
-  /* ice */
-  const ig=ctx.createLinearGradient(X(0),0,X(SHEET.len),0);
-  ig.addColorStop(0,'#dcebf5');ig.addColorStop(0.45,'#eef6fb');ig.addColorStop(1,'#d7e9f4');
-  ctx.fillStyle=ig;ctx.fillRect(X(0),Y(-SHEET.wid/2),R(SHEET.len),SHEET.wid*SY);
-  for(const p of pebbles){ctx.fillStyle=p[2]>0.5?'rgba(255,255,255,0.5)':'rgba(160,190,215,0.35)';
-    ctx.fillRect(X(p[0]),Y(p[1]),1.6,1.6);}
-  ctx.strokeStyle='rgba(170,200,225,0.35)';ctx.lineWidth=1;
-  for(const sc of scratches){ctx.beginPath();ctx.moveTo(X(sc[0]),Y(sc[1]));
-    ctx.lineTo(X(sc[0]+Math.cos(sc[2])*sc[3]),Y(sc[1]+Math.sin(sc[2])*sc[3]));ctx.stroke();}
-  /* house rings: 12ft blue, 8ft white, 4ft red, button */
-  const hx=X(SHEET.teeX),hy=Y(0);
-  const rings=[[SHEET.houseR,'#2e6fb7'],[1.22,'#f2f7fb'],[0.61,'#c22f3d'],[0.15,'#f2f7fb']];
-  for(const[rr,col]of rings){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(hx,hy,R(rr)*1.9,rr*SY,0,0,6.29);ctx.fill();
-    ctx.strokeStyle='rgba(40,70,100,0.35)';ctx.stroke();}
-  /* lines */
-  ctx.lineWidth=2;
-  const line=(mx,col,dash)=>{ctx.strokeStyle=col;ctx.setLineDash(dash||[]);
-    ctx.beginPath();ctx.moveTo(X(mx),Y(-SHEET.wid/2));ctx.lineTo(X(mx),Y(SHEET.wid/2));ctx.stroke();ctx.setLineDash([]);};
-  line(SHEET.teeX,'rgba(30,60,90,0.5)');
-  line(SHEET.backX,'rgba(30,60,90,0.5)');
-  line(SHEET.hogX,'#c22f3d');           /* hog line */
-  line(10.5,'#c22f3d');                  /* near hog line */
-  ctx.strokeStyle='rgba(30,60,90,0.45)';
-  ctx.beginPath();ctx.moveTo(X(0),Y(0));ctx.lineTo(X(SHEET.len),Y(0));ctx.stroke();
-  /* hacks */
-  ctx.fillStyle='#33475c';
-  roundRect(X(SHEET.hackX)-14,Y(-0.28),9,0.56*SY,3);ctx.fill();
-  
-  /* labels */
-  ctx.fillStyle='rgba(35,65,95,0.75)';ctx.font='600 11px Georgia,serif';ctx.textAlign='center';
-  ctx.fillText('HOG LINE',X(SHEET.hogX),Y(SHEET.wid/2)+16);
-  ctx.fillText('TEE',hx,Y(SHEET.wid/2)+16);
-  ctx.fillText('BACK LINE',X(SHEET.backX),Y(SHEET.wid/2)+16);
-  ctx.fillText('HACK',X(SHEET.hackX),Y(SHEET.wid/2)+16);
-  /* brush trail */
-  for(const t of trail){ctx.fillStyle='rgba(255,255,255,'+Math.min(0.55,t.a)+')';
-    ctx.beginPath();ctx.ellipse(X(t.x),Y(t.y),R(t.r)*1.8,R(t.r)*0.55,0,0,6.29);ctx.fill();}
-  /* running stone path */
-  const run=stones[stones.length-1];
-  if(state==='run'&&run&&run.trailPts&&run.trailPts.length>2){
-    ctx.strokeStyle='rgba(70,120,170,0.35)';ctx.lineWidth=2;ctx.beginPath();
-    run.trailPts.forEach((p,i)=>i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));ctx.stroke();}
-}
-function drawAim(){
-  if(state!=='aim'||turn!==0)return;
-  const st=deliveryStone();drawStone(st,true);
-  /* predicted path with curl, dotted */
-  let px=SHEET.hackX,py=0;
-  const speed=2.1+(dragging?power:0.45)*3.4;
-  const ang=Math.atan2(aimY,SHEET.teeX-SHEET.hackX);
-  let vx=Math.cos(ang)*speed,vy=Math.sin(ang)*speed;
-  ctx.fillStyle='rgba(178,32,44,0.75)';
-  for(let i=0;i<190;i++){const dt=0.09,sp=Math.hypot(vx,vy);if(sp<0.25)break;
-    const dec=0.115,nsp=Math.max(0,sp-dec*dt);vx*=nsp/sp;vy*=nsp/sp;
-    const ck=0.028*curlDir*(1.6-Math.min(1.4,sp));
-    vx+=(-vy/sp)*ck*dt*sp;vy+=(vx/sp)*ck*dt*sp;px+=vx*dt;py+=vy*dt;
-    if(i%4===0){ctx.beginPath();ctx.arc(X(px),Y(py),2.4,0,6.29);ctx.fill();}}
-  ctx.strokeStyle='rgba(178,32,44,0.9)';ctx.lineWidth=2;
-  ctx.beginPath();ctx.arc(X(px),Y(py),Math.max(9,SY*SHEET.stoneR*1.55),0,6.29);ctx.stroke();
-  /* broom target */
-  ctx.strokeStyle='rgba(20,50,80,0.8)';
-  ctx.beginPath();ctx.moveTo(X(SHEET.teeX)-6,Y(aimY));ctx.lineTo(X(SHEET.teeX)+6,Y(aimY));
-  ctx.moveTo(X(SHEET.teeX),Y(aimY)-6);ctx.lineTo(X(SHEET.teeX),Y(aimY)+6);ctx.stroke();
-  /* power meter */
-  const mx=X(SHEET.hackX)-52,my=Y(0)-90;
-  ctx.fillStyle='rgba(10,25,40,0.75)';roundRect(mx-8,my-24,64,196,8);ctx.fill();
-  ctx.fillStyle='#dcebf5';ctx.font='700 10px Georgia,serif';ctx.textAlign='center';
-  ctx.fillText('WEIGHT',mx+24,my-10);
-  const zones=[['HACK',0.12],['GUARD',0.34],['DRAW',0.52],['TEE',0.62],['HIT',0.85]];
-  for(const[label,v]of zones){const zy=my+150-v*150;
-    ctx.fillStyle='rgba(220,235,245,0.75)';ctx.textAlign='left';ctx.fillText(label,mx+16,zy+3);
-    ctx.fillRect(mx,zy,12,1.5);}
-  ctx.fillStyle='rgba(255,255,255,0.18)';roundRect(mx,my,12,150,5);ctx.fill();
-  const pv=dragging?power:0;
-  const pg=ctx.createLinearGradient(0,my+150,0,my);
-  pg.addColorStop(0,'#3f9e57');pg.addColorStop(0.6,'#e0b83c');pg.addColorStop(1,'#c22f3d');
-  ctx.fillStyle=pg;roundRect(mx,my+150-pv*150,12,pv*150,5);ctx.fill();
-  ctx.fillStyle='#dcebf5';ctx.textAlign='center';
-  ctx.fillText('CURL '+(curlDir>0?'↷ D':'↶ A'),mx+24,my+172);
-}
-function drawHUD(){
-  /* top bar */
-  ctx.fillStyle='rgba(8,20,34,0.88)';ctx.fillRect(0,0,W,78);
-  ctx.fillStyle='#f2e7cf';ctx.textAlign='left';
-  ctx.font='700 25px Georgia,serif';ctx.fillText('BUTTON & BROOM',22,34);
-  ctx.font='italic 13px Georgia,serif';ctx.fillStyle='#b9cddd';
-  ctx.fillText('a curling match — you vs the House',23,56);
-  /* scoreboard */
-  const bx=W/2-235,by=10,bw=470,bh=58;
-  ctx.fillStyle='rgba(244,238,222,0.97)';roundRect(bx,by,bw,bh,8);ctx.fill();
-  ctx.strokeStyle='#8a7648';ctx.lineWidth=2;roundRect(bx,by,bw,bh,8);ctx.stroke();
-  ctx.textAlign='center';ctx.fillStyle='#33475c';ctx.font='700 11px Georgia,serif';
-  ctx.fillText('END',bx+52,by+17);
-  for(let e=0;e<ENDS;e++)ctx.fillText(String(e+1),bx+110+e*52,by+17);
-  ctx.fillText('TOTAL',bx+bw-44,by+17);
-  for(let t=0;t<2;t++){const ry=by+36+t*17;
-    ctx.fillStyle=TEAMS[t].color;ctx.beginPath();ctx.arc(bx+18,ry-4,6,0,6.29);ctx.fill();
-    ctx.fillStyle='#22384f';ctx.font='700 13px Georgia,serif';ctx.textAlign='left';
-    ctx.fillText(TEAMS[t].name+(hammer===t?' 🔨':''),bx+30,ry);
-    ctx.textAlign='center';ctx.font='700 14px Georgia,serif';
-    for(let e=0;e<ENDS;e++){let v='·';
-      if(e<endScores.length){const s=endScores[e];
-        v=(t===0?(s>0?s:0):(s<0?-s:0));if(s===0)v='0';}
-      else if(e===endNo-1&&state!=='over')v='–';
-      ctx.fillText(String(v),bx+110+e*52,ry);}
-    ctx.font='800 17px Georgia,serif';ctx.fillText(String(score[t]),bx+bw-44,ry);}
-  /* stones remaining */
-  for(let t=0;t<2;t++){const sx=t===0?24:W-24-STONES*26,sy=92;
-    ctx.fillStyle='#b9cddd';ctx.font='700 11px Georgia,serif';ctx.textAlign='left';
-    ctx.fillText(TEAMS[t].name+' STONES',sx,sy-6);
+
+  function blurActive() {
+    if (document.activeElement && document.activeElement !== document.body) {
+      document.activeElement.blur();
+    }
   }
-  /* stones-remaining pips over the sheet corners */
-  for(let t=0;t<2;t++){const sx=t===0?24:W-24-STONES*26,sy=104;
-    for(let i=0;i<STONES;i++){const used=i<thrown[t];
-      ctx.globalAlpha=used?0.2:1;
-      ctx.fillStyle='#e8eef3';ctx.beginPath();ctx.arc(sx+11+i*26,sy,10,0,6.29);ctx.fill();
-      ctx.fillStyle=TEAMS[t].color;ctx.beginPath();ctx.arc(sx+11+i*26,sy,6,0,6.29);ctx.fill();
-      ctx.globalAlpha=1;}}
-  /* message + hint */
-  if(messageT>0){ctx.globalAlpha=Math.min(1,messageT);
-    ctx.fillStyle='rgba(8,20,34,0.82)';
-    const tw=ctx.measureText(message).width;
-    ctx.font='600 16px Georgia,serif';
-    const mw=ctx.measureText(message).width+36;
-    roundRect(W/2-mw/2,H-46,mw,32,16);ctx.fill();
-    ctx.fillStyle='#f2e7cf';ctx.textAlign='center';ctx.fillText(message,W/2,H-25);
-    ctx.globalAlpha=1;}
-  ctx.fillStyle='rgba(185,205,221,0.9)';ctx.font='12px Georgia,serif';ctx.textAlign='right';
-  let hint='';
-  if(state==='aim'&&turn===0)hint=dragging?'release to deliver':'aim with mouse · hold & drag for weight · A/D curl';
-  else if(state==='run'&&turn===0)hint='SWEEP! move mouse fast / hold SPACE';
-  else if(state==='aim'&&turn===1)hint='the House is thinking…';
-  ctx.fillText(hint,W-18,34);
-  if(sweepHeat>0.15&&state==='run'){ctx.fillStyle='#ffd75e';ctx.font='800 18px Georgia,serif';
-    ctx.textAlign='center';ctx.fillText('🧹 SWEEPING',W/2,104);}
-}
-function drawCards(){
-  if(state==='endcard'||state==='over'){
-    ctx.fillStyle='rgba(6,16,28,0.62)';ctx.fillRect(0,0,W,H);
-    const cw=520,ch=state==='over'?330:250,cx=W/2-cw/2,cy=H/2-ch/2;
-    ctx.fillStyle='#f4eedc';roundRect(cx,cy,cw,ch,14);ctx.fill();
-    ctx.strokeStyle='#8a7648';ctx.lineWidth=3;roundRect(cx,cy,cw,ch,14);ctx.stroke();
-    ctx.textAlign='center';ctx.fillStyle='#22384f';
-    if(state==='over'){
-      const win=score[0]>score[1]?0:(score[1]>score[0]?1:-1);
-      ctx.font='800 34px Georgia,serif';
-      ctx.fillText(win<0?'A TIED MATCH':(win===0?'🏆 YOU WIN':'THE HOUSE WINS'),W/2,cy+62);
-      ctx.font='700 22px Georgia,serif';
-      ctx.fillText('YOU '+score[0]+'  —  '+score[1]+' HOUSE',W/2,cy+104);
-      ctx.font='15px Georgia,serif';ctx.fillStyle='#4a6076';
-      endScores.forEach((s,i)=>ctx.fillText('End '+(i+1)+': '+
-        (s===0?'blank':(s>0?'you +'+s:'House +'+(-s))),W/2,cy+142+i*26));
-      ctx.font='italic 15px Georgia,serif';
-      ctx.fillText('click or press R for a rematch',W/2,cy+ch-30);
-    }else{
-      ctx.font='800 30px Georgia,serif';ctx.fillText('END '+endNo+' COMPLETE',W/2,cy+58);
-      ctx.font='700 21px Georgia,serif';
-      ctx.fillText('YOU '+score[0]+'  —  '+score[1]+' HOUSE',W/2,cy+100);
-      ctx.font='15px Georgia,serif';ctx.fillStyle='#4a6076';
-      ctx.fillText((hammer===0?'You hold':'The House holds')+' the hammer in end '+(endNo+1)+'.',W/2,cy+140);
-      ctx.font='italic 15px Georgia,serif';
-      ctx.fillText('click to start end '+(endNo+1),W/2,cy+ch-34);
-    }}}
-function draw(){
-  ctx.save();
-  if(shake>0.1)ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);
-  drawSheet();
-  const c=counting();
-  for(const s of stones)drawStone(s,false);
-  if(c.best&&(state==='aim'||state==='settle'||state==='endcard'||state==='over')){
-    ctx.strokeStyle='rgba(255,200,40,0.95)';ctx.lineWidth=2.5;ctx.setLineDash([5,4]);
-    ctx.beginPath();ctx.arc(X(c.best.x),Y(c.best.y),Math.max(12,SY*SHEET.stoneR*1.55)+5,0,6.29);ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle='#8a6408';ctx.font='800 12px Georgia,serif';ctx.textAlign='center';
-    ctx.fillText('SHOT',X(c.best.x),Y(c.best.y)-Math.max(12,SY*SHEET.stoneR*1.55)-10);}
-  /* spray */
-  ctx.fillStyle='rgba(255,255,255,0.85)';
-  for(const p of spray){ctx.globalAlpha=Math.min(1,p.life*2);
-    ctx.fillRect(X(p.x),Y(p.y),2.4,2.4);}
-  ctx.globalAlpha=1;
-  drawAim();
-  ctx.restore();
-  drawHUD();drawCards();
-}
 
-/* ---- input ---- */
-const keys={};
-window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
-  if(e.key===' ')keys[' ']=true;
-  if(e.key.toLowerCase()==='a'||e.key==='ArrowLeft')curlDir=-1;
-  if(e.key.toLowerCase()==='d'||e.key==='ArrowRight')curlDir=1;
-  if(e.key.toLowerCase()==='r'&&state==='over')newMatch();
-  if([' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();});
-window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key===' ')keys[' ']=false;});
-cv.addEventListener('pointermove',e=>{
-  mouse.px=mouse.x;mouse.py=mouse.y;mouse.x=e.clientX;mouse.y=e.clientY;
-  mouse.speed=Math.hypot(mouse.x-mouse.px,mouse.y-mouse.py)*60;
-  if(state==='aim'&&turn===0){
-    aimY=Math.max(-2.1,Math.min(2.1,(mouse.y-Y(0))/SY));}
-  if(dragging&&dragStart){
-    power=Math.max(0,Math.min(1,(dragStart.x-mouse.x)/260+(dragStart.y-mouse.y)/600));}});
-cv.addEventListener('pointerdown',e=>{audio();
-  if(state==='endcard'){endNo++;newEnd();return;}
-  if(state==='over'){newMatch();return;}
-  if(state==='aim'&&turn===0){dragging=true;dragStart={x:e.clientX,y:e.clientY};power=0;}});
-window.addEventListener('pointerup',()=>{
-  if(dragging&&state==='aim'&&turn===0){
-    if(power>0.06)playerDeliver();else{dragging=false;power=0;}}});
+  // ==================== CENTERED WIDE SHEET + CORNER LOUPE GEOMETRY ====================
+  let view = { w: 1000, h: 600, sheet: {}, loupe: { active: false } };
 
-/* ---- screenshot staging: ?shot=start|play|end ---- */
-function stageShot(kind){
-  stones=[];trail=[];score=[3,2];endNo=3;hammer=0;endScores=[2,-1];
-  const put=(x,y,t)=>stones.push({x:x,y:y,vx:0,vy:0,team:t,moving:false,spin:1,trailPts:[]});
-  if(kind==='start'){thrown=[0,0];turn=0;state='aim';aimY=0.35;curlDir=1;
-    say('End 3 — you hold the hammer');return;}
-  put(SHEET.teeX+0.28,0.22,0);put(SHEET.teeX-0.85,-0.55,1);
-  put(SHEET.teeX+1.05,0.85,0);put(SHEET.teeX-2.6,0.35,1);
-  put(SHEET.teeX-0.25,1.25,1);put(SHEET.teeX+0.55,-1.05,0);
-  thrown=[3,3];
-  for(let i=0;i<46;i++){const t=i/46;
-    trail.push({x:SHEET.hackX+8+t*24,y:Math.sin(t*2.6)*0.55+0.1,a:0.5*(1-t*0.5),r:0.16});}
-  if(kind==='play'){turn=0;state='aim';aimY=-0.4;curlDir=-1;
-    say('Your stone — House counting 1, take it out!');}
-  else{turn=0;state='endcard';endNo=2;score=[3,2];endScores=[2,1];
-    say('End 2: YOU scores 1.');}}
-const shotParam=new URLSearchParams(location.search).get('shot');
+  function resizeCanvas() {
+    const rect = stageWrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    view.w = rect.width;
+    view.h = rect.height;
 
-/* ---- main loop ---- */
-let last=performance.now();
-function frame(now){
-  const dt=Math.min(0.05,(now-last)/1000);last=now;time+=dt;
-  mouse.speed*=Math.pow(0.02,dt);
-  if(messageT>0)messageT-=dt;
-  shake*=Math.pow(0.001,dt);
-  if(state==='aim'&&turn===1&&!shotParam){
-    aiTimer-=dt;if(aiTimer<=0)aiDeliver();}
-  if(state==='run'||stones.some(s=>s.moving)){
-    const steps=3;for(let i=0;i<steps;i++)stepPhysics(dt/steps);}
-  else{for(const t of trail)t.a-=dt*0.05;trail=trail.filter(t=>t.a>0.02);}
-  draw();
-  requestAnimationFrame(frame);}
-resize();
-if(shotParam)stageShot(shotParam);else newMatch();
-requestAnimationFrame(frame);
+    const padY = 10, padX = 16;
+    const availH = Math.max(180, view.h - padY * 2);
+    const scale = Math.min(availH / SHEET_LEN, (view.w - padX * 2) / SHEET_W);
+    const sw = SHEET_W * scale;
+    const sh = SHEET_LEN * scale;
+
+    // Main ice sheet is ALWAYS centered and dominant
+    view.sheet = {
+      x: (view.w - sw) * 0.5,
+      y: (view.h - sh) * 0.5,
+      w: sw,
+      h: sh,
+      cx: view.w * 0.5,
+      scale
+    };
+
+    // Compact corner House Loupe on top-right ONLY if there is free arena space (never overlaps main sheet)
+    const rightFree = view.w - (view.sheet.x + view.sheet.w) - 22;
+    if (state.showLoupe && rightFree >= 165) {
+      const lw = Math.min(245, Math.max(165, rightFree));
+      const lh = Math.min(view.h - 56, Math.round(lw * 1.12));
+      view.loupe = { active: true, x: view.w - lw - 10, y: 40, w: lw, h: lh };
+    } else {
+      view.loupe = { active: false };
+    }
+  }
+
+  function worldToSheet(wx, wy) {
+    const s = view.sheet;
+    return { x: s.cx + wx * s.scale, y: s.y + s.h - wy * s.scale };
+  }
+  function sheetToWorld(sx, sy) {
+    const s = view.sheet;
+    return { x: (sx - s.cx) / s.scale, y: (s.y + s.h - sy) / s.scale };
+  }
+
+  function getLoupeMetrics() {
+    const l = view.loupe;
+    const headerH = 24;
+    const innerH = l.h - headerH - 8;
+    const scale = Math.min((l.w - 16) / (SHEET_W + 0.2), innerH / 8.0);
+    return { cx: l.x + l.w * 0.5, cyScreen: l.y + headerH + innerH * 0.50, camY: TEE_Y - 0.55, scale, headerH };
+  }
+  function worldToLoupe(wx, wy) {
+    const lm = getLoupeMetrics();
+    return { x: lm.cx + wx * lm.scale, y: lm.cyScreen - (wy - lm.camY) * lm.scale };
+  }
+  function loupeToWorld(sx, sy) {
+    const lm = getLoupeMetrics();
+    return { x: (sx - lm.cx) / lm.scale, y: lm.camY - (sy - lm.cyScreen) / lm.scale };
+  }
+
+  function createIcePattern() {
+    const off = document.createElement('canvas');
+    off.width = 96; off.height = 96;
+    const octx = off.getContext('2d');
+    octx.fillStyle = '#e8f4fc';
+    octx.fillRect(0, 0, 96, 96);
+    for (let i = 0; i < 190; i++) {
+      const x = Math.random() * 96, y = Math.random() * 96;
+      octx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.58)' : 'rgba(148,197,235,0.22)';
+      octx.beginPath(); octx.arc(x, y, 0.7 + Math.random() * 1.0, 0, Math.PI * 2); octx.fill();
+    }
+    state.icePattern = ctx.createPattern(off, 'repeat');
+  }
+
+  // ==================== PHYSICS ENGINE ====================
+  // Calibrated for TEE_Y - RELEASE_Y = 16.4m, BASE_FRICTION = 0.42 => Button speed = sqrt(2*0.42*16.4) = 3.712 m/s
+  function powerToSpeed(power) {
+    const t = Math.max(0, Math.min(1, (power - 25) / 75));
+    return 2.75 + 1.45 * t + 1.00 * t * t;
+  }
+
+  function launchVelocity(aimX, power) {
+    const speed = powerToSpeed(power);
+    const dx = aimX, dy = TEE_Y - RELEASE_Y;
+    const len = Math.hypot(dx, dy);
+    return { vx: (dx / len) * speed, vy: (dy / len) * speed, speed };
+  }
+
+  function stepStoneKinematics(s, dt, isSwept) {
+    const speed = Math.hypot(s.vx, s.vy);
+    if (speed < 0.015) {
+      s.vx = 0; s.vy = 0; s.omega *= 0.85;
+      return;
+    }
+    const ux = s.vx / speed, uy = s.vy / speed;
+    const fric = BASE_FRICTION * (isSwept ? SWEEP_FRIC_MULT : 1.0);
+    const decel = fric * dt;
+
+    if (decel >= speed) { s.vx = 0; s.vy = 0; return; }
+    s.vx -= ux * decel;
+    s.vy -= uy * decel;
+
+    if (s.curl > 0 && speed > 0.08) {
+      const curlFactor = s.curl * (isSwept ? SWEEP_CURL_MULT : 1.0);
+      const weight = 1.0 / (0.60 + speed * 0.45);
+      const latA = s.spinDir * curlFactor * weight;
+      s.vx += uy * latA * dt;
+      s.vy += -ux * latA * dt;
+    }
+
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.angle += s.omega * dt;
+    s.omega *= (1 - 0.14 * dt);
+  }
+
+  function resolveCollisions(stones, emitFx) {
+    const minDist = SR * 2;
+    for (let i = 0; i < stones.length; i++) {
+      const a = stones[i];
+      if (!a.inPlay) continue;
+      for (let j = i + 1; j < stones.length; j++) {
+        const b = stones[j];
+        if (!b.inPlay) continue;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0 && dist < minDist) {
+          const nx = dx / dist, ny = dy / dist;
+          const overlap = minDist - dist;
+          a.x -= nx * overlap * 0.5; a.y -= ny * overlap * 0.5;
+          b.x += nx * overlap * 0.5; b.y += ny * overlap * 0.5;
+
+          const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+          const velN = rvx * nx + rvy * ny;
+          if (velN < 0) {
+            const jImp = -(1 + RESTITUTION) * velN * 0.5;
+            a.vx -= jImp * nx; a.vy -= jImp * ny;
+            b.vx += jImp * nx; b.vy += jImp * ny;
+
+            const tx = -ny, ty = nx;
+            const vt = rvx * tx + rvy * ty;
+            const jt = -vt * 0.065;
+            a.vx -= jt * tx; a.vy -= jt * ty;
+            b.vx += jt * tx; b.vy += jt * ty;
+            const spinXfer = (a.omega - b.omega) * 0.2;
+            a.omega -= spinXfer; b.omega += spinXfer;
+            if (Math.abs(b.curl) < 0.02 && Math.abs(jImp) > 0.25) {
+              b.curl = a.curl * 0.25;
+              b.spinDir = -a.spinDir;
+            }
+            a.hitOther = true; b.hitOther = true;
+
+            if (emitFx) {
+              const impact = Math.abs(velN);
+              Sound.clack(impact);
+              state.shake = Math.min(7, impact * 1.3);
+              const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+              state.ripples.push({ x: mx, y: my, r: 0.12, alpha: 0.9 });
+              for (let k = 0; k < 10; k++) {
+                const ang = Math.random() * Math.PI * 2;
+                const sp = 0.4 + Math.random() * impact * 0.42;
+                state.particles.push({
+                  x: mx, y: my, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+                  life: 0.35 + Math.random() * 0.2, maxLife: 0.55, color: '#fff', size: 2.2
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function checkBounds(stones, emitFx) {
+    for (const s of stones) {
+      if (!s.inPlay) continue;
+      const outSide = Math.abs(s.x) + SR > HALF_W;
+      const outBack = (s.y - SR) > BACK_Y;
+      if (outSide || outBack) {
+        s.inPlay = false; s.vx = 0; s.vy = 0;
+        if (emitFx) showToast(outSide ? '冰壶触碰边线，判出界！' : '冰壶越过底线，判出界！', 1800);
+      }
+    }
+  }
+
+  function computeTrajectory(aimX, power, spinDir, curlLevel) {
+    const v = launchVelocity(aimX, power);
+    const g = {
+      x: 0, y: RELEASE_Y, vx: v.vx, vy: v.vy,
+      angle: 0, omega: spinDir * 2.2, spinDir, curl: CURL_LEVELS[curlLevel], inPlay: true
+    };
+    const pts = [{ x: g.x, y: g.y }];
+    const dt = 0.035;
+    for (let step = 0; step < 420; step++) {
+      stepStoneKinematics(g, dt, false);
+      if (step % 3 === 0) pts.push({ x: g.x, y: g.y });
+      if (Math.abs(g.x) + SR > HALF_W || g.y - SR > BACK_Y) break;
+      if (Math.hypot(g.vx, g.vy) < 0.02) { pts.push({ x: g.x, y: g.y }); break; }
+    }
+    return pts;
+  }
+
+  // ==================== SCORING & RULES ====================
+  function getHouseRanking(stones = state.stones) {
+    const list = [];
+    for (const s of stones) {
+      if (!s.inPlay) continue;
+      const d = Math.hypot(s.x, s.y - TEE_Y);
+      if (d <= R12 + SR) list.push({ stone: s, dist: d });
+    }
+    list.sort((a, b) => a.dist - b.dist);
+    return list;
+  }
+
+  function evaluateHouseScore(stones = state.stones) {
+    const ranked = getHouseRanking(stones);
+    if (ranked.length === 0) return { team: -1, points: 0, ranked };
+    const winTeam = ranked[0].stone.team;
+    let pts = 0;
+    for (const item of ranked) {
+      if (item.stone.team === winTeam) pts++;
+      else break;
+    }
+    return { team: winTeam, points: pts, ranked };
+  }
+
+  function isInFreeGuardZone(s) {
+    return s.inPlay && s.y > FAR_HOG_Y + SR && s.y < TEE_Y && Math.hypot(s.x, s.y - TEE_Y) > R12 + SR;
+  }
+
+  // ==================== RELIABLE STATE MACHINE ====================
+  function setActionMode(mode) {
+    // 'throw' | 'sweep'
+    if (mode === 'sweep') {
+      throwRow.style.display = 'none';
+      sweepBox.classList.add('active');
+    } else {
+      sweepBox.classList.remove('active');
+      throwRow.style.display = 'grid';
+    }
+  }
+
+  function startNewMatch() {
+    state.turnToken++;
+    state.mode = optMode.value;
+    state.diff = document.getElementById('optDiff').value;
+    state.totalEnds = parseInt(document.getElementById('optEnds').value, 10);
+    state.stonesPerTeam = parseInt(document.getElementById('optStones').value, 10);
+    state.fgzEnabled = document.getElementById('optFgz').value === 'on';
+
+    state.end = 1;
+    state.isExtraEnd = false;
+    state.hammer = 1;
+    state.scores = [];
+    state.totals = [0, 0];
+    state.paused = false;
+
+    p2NameLabel.textContent = state.mode === 'ai'
+      ? `黄AI(${state.diff === 'easy' ? '休闲' : state.diff === 'medium' ? '竞技' : '大师'})`
+      : '黄队(P2)';
+
+    setupModal.classList.remove('open');
+    endModal.classList.remove('open');
+    pauseModal.classList.remove('open');
+    document.getElementById('btnPause').textContent = '⏸ 暂停';
+    blurActive();
+
+    beginEnd();
+  }
+
+  function beginEnd() {
+    state.turnToken++;
+    state.stones = [];
+    state.activeStone = null;
+    state.thrownCount = [0, 0];
+    state.turnTeam = 1 - state.hammer;
+    state.particles = [];
+    state.ripples = [];
+    state.sweepEnergy = 100;
+    state.sweeping = false;
+    state.aimX = 0.00;
+    state.power = 62;
+    state.spinDir = 1;
+    state.curlLevel = 2;
+
+    syncControlsUI();
+    renderScoreboard();
+    updateRackAndMeasure();
+    prepareTurn();
+  }
+
+  function prepareTurn() {
+    const token = ++state.turnToken;
+    if (state.thrownCount[0] >= state.stonesPerTeam && state.thrownCount[1] >= state.stonesPerTeam) {
+      finishEnd();
+      return;
+    }
+    state.sweepEnergy = Math.min(100, state.sweepEnergy + 35);
+    state.sweeping = false;
+    setActionMode('throw');
+    updateBanner();
+    updateRackAndMeasure();
+
+    if (state.mode === 'ai' && state.turnTeam === 1) {
+      state.phase = 'ai_think';
+      setControlsDisabled(true);
+      setTimeout(() => {
+        if (state.turnToken === token && state.phase === 'ai_think') runAiTurn();
+      }, 650);
+    } else {
+      state.phase = 'aim';
+      setControlsDisabled(false);
+    }
+  }
+
+  function launchStone(aimX, power, spinDir, curlLevel) {
+    Sound.init();
+    blurActive();
+    state.turnToken++;
+    state.shotElapsed = 0;
+
+    const totalThrownBefore = state.thrownCount[0] + state.thrownCount[1];
+    state.preShotSnapshot = {
+      totalThrownBefore,
+      stones: state.stones.map(s => ({ ...s })),
+      fgzIds: state.stones.filter(s => s.team !== state.turnTeam && isInFreeGuardZone(s)).map(s => s.id)
+    };
+
+    const v = launchVelocity(aimX, power);
+    const stone = {
+      id: state.nextStoneId++,
+      team: state.turnTeam,
+      x: 0, y: RELEASE_Y, vx: v.vx, vy: v.vy,
+      angle: 0, omega: spinDir * (1.8 + curlLevel * 0.7),
+      spinDir, curl: CURL_LEVELS[curlLevel],
+      inPlay: true, hitOther: false
+    };
+    state.stones.push(stone);
+    state.activeStone = stone;
+    state.thrownCount[state.turnTeam]++;
+    state.phase = 'moving';
+    setControlsDisabled(true);
+
+    const isHuman = !(state.mode === 'ai' && state.turnTeam === 1);
+    if (isHuman) {
+      setActionMode('sweep');
+      sweepBarFill.style.width = `${state.sweepEnergy}%`;
+      sweepPctText.textContent = `${Math.round(state.sweepEnergy)}%`;
+    }
+    updateRackAndMeasure();
+  }
+
+  function onAllStonesStopped() {
+    if (state.phase !== 'moving') return;
+    const token = ++state.turnToken;
+    Sound.setSlide(0, false);
+    state.sweeping = false;
+    setActionMode('throw');
+
+    const active = state.activeStone;
+    if (active && active.inPlay && (active.y - SR < FAR_HOG_Y) && !active.hitOther) {
+      active.inPlay = false;
+      showToast('未完全越过前掷线 (Hog Line)，本壶移出！', 2200);
+    }
+
+    if (state.fgzEnabled && state.preShotSnapshot && state.preShotSnapshot.totalThrownBefore < 4) {
+      const violated = state.preShotSnapshot.fgzIds.some(id => {
+        const st = state.stones.find(x => x.id === id);
+        return !st || !st.inPlay;
+      });
+      if (violated) {
+        state.stones = state.preShotSnapshot.stones.map(s => ({ ...s }));
+        showToast('触发自由防守区 (FGZ)：对手防守壶已复位，本壶作废！', 2600);
+      }
+    }
+
+    state.stones = state.stones.filter(s => s.inPlay);
+    state.activeStone = null;
+    state.phase = 'transition';
+    updateRackAndMeasure();
+
+    state.turnTeam = 1 - state.turnTeam;
+    setTimeout(() => {
+      if (state.turnToken === token) prepareTurn();
+    }, 450);
+  }
+
+  function finishEnd() {
+    const res = evaluateHouseScore();
+    const prevHammer = state.hammer;
+    const rPts = res.team === 0 ? res.points : 0;
+    const yPts = res.team === 1 ? res.points : 0;
+    const isSteal = (res.team !== -1 && res.team !== prevHammer);
+
+    state.scores.push([rPts, yPts]);
+    state.totals[0] += rPts;
+    state.totals[1] += yPts;
+
+    if (res.team === 0) state.hammer = 1;
+    else if (res.team === 1) state.hammer = 0;
+
+    renderScoreboard();
+    Sound.chime(res.team === 0 ? [523, 659, 784] : res.team === 1 ? [440, 392, 330] : [440, 523]);
+
+    const matchDone = (state.end >= state.totalEnds) && (state.totals[0] !== state.totals[1]);
+    const needExtra = (state.end >= state.totalEnds) && (state.totals[0] === state.totals[1]);
+
+    document.getElementById('stealBadgeWrap').style.display = isSteal ? 'block' : 'none';
+    if (isSteal) {
+      showToast(`🔥 ${res.team === 0 ? '红队' : '黄队'}先手偷分 +${res.points} (STEAL)！`, 2600);
+    }
+
+    const titleEl = document.getElementById('endModalTitle');
+    const descEl = document.getElementById('endModalDesc');
+    const nextBtn = document.getElementById('btnNextEnd');
+    document.getElementById('sumRed').textContent = state.totals[0];
+    document.getElementById('sumYellow').textContent = state.totals[1];
+    document.getElementById('sumP2Label').textContent = state.mode === 'ai' ? '黄队 (AI)' : '黄队';
+
+    const endLabel = state.isExtraEnd ? '加赛局 (Extra End)' : `第 ${state.end} 局`;
+    const scoreDesc = res.team === -1
+      ? `${endLabel} 流局 (0-0)，${state.hammer === 0 ? '红队' : '黄队'} 保留后手权 (Blank End)。`
+      : `${endLabel} ${res.team === 0 ? '红队' : '黄队'}${isSteal ? '【偷分】' : ''} 获得 ${res.points} 分！`;
+
+    if (matchDone) {
+      state.phase = 'match_over';
+      const winner = state.totals[0] > state.totals[1] ? '🏆 红队获胜！' : (state.mode === 'ai' ? '🤖 黄队 AI 获胜！' : '🏆 黄队获胜！');
+      titleEl.textContent = `比赛结束 · ${winner}`;
+      descEl.textContent = `${scoreDesc} 最终比分 ${state.totals[0]} : ${state.totals[1]}。`;
+      nextBtn.textContent = '再来一局';
+    } else if (needExtra) {
+      state.phase = 'end_over';
+      titleEl.textContent = `${endLabel}结束 · 平局加赛！`;
+      descEl.textContent = `${scoreDesc} 双方战平 ${state.totals[0]} : ${state.totals[1]}，进入加赛局决胜！`;
+      nextBtn.textContent = '进入加赛局 →';
+    } else {
+      state.phase = 'end_over';
+      titleEl.textContent = `${endLabel}结束`;
+      descEl.textContent = `${scoreDesc} 下局由 ${state.hammer === 0 ? '红队' : '黄队'} 握有后手权 (Hammer)。`;
+      nextBtn.textContent = `进入第 ${state.end + 1} 局 →`;
+    }
+    endModal.classList.add('open');
+  }
+
+  // ==================== AI SOLVER (Draw / Guard / Takeout) ====================
+  function simulateCandidate(aimX, power, spinDir, curlLevel) {
+    const sim = state.stones.map(s => ({ ...s }));
+    const v = launchVelocity(aimX, power);
+    const active = {
+      id: 9999, team: 1, x: 0, y: RELEASE_Y, vx: v.vx, vy: v.vy,
+      angle: 0, omega: spinDir * 2.2, spinDir, curl: CURL_LEVELS[curlLevel],
+      inPlay: true, hitOther: false
+    };
+    sim.push(active);
+    const dt = 0.04;
+    for (let step = 0; step < 280; step++) {
+      let moving = false;
+      for (const s of sim) {
+        if (!s.inPlay) continue;
+        if (Math.hypot(s.vx, s.vy) > 0.015) { stepStoneKinematics(s, dt, false); moving = true; }
+      }
+      resolveCollisions(sim, false);
+      checkBounds(sim, false);
+      if (!moving) break;
+    }
+    if (active.inPlay && active.y - SR < FAR_HOG_Y && !active.hitOther) active.inPlay = false;
+
+    const sc = evaluateHouseScore(sim);
+    let val = 0;
+    if (sc.team === 1) val += 120 + sc.points * 55;
+    else if (sc.team === 0) val -= 95 + sc.points * 48;
+
+    for (const s of sim) {
+      if (!s.inPlay) continue;
+      const d = Math.hypot(s.x, s.y - TEE_Y);
+      if (s.team === 1) {
+        if (d < R12) val += Math.max(0, (R12 - d) * 24);
+        else if (s.y > FAR_HOG_Y + 0.6 && s.y < TEE_Y - R12 && Math.abs(s.x) < 1.0) val += 14;
+      } else if (d < R12) {
+        val -= Math.max(0, (R12 - d) * 18);
+      }
+    }
+    return val;
+  }
+
+  function runAiTurn() {
+    const candidates = [
+      { aimX: -0.95, power: 62.2, spin: 1, curl: 2 },
+      { aimX:  0.95, power: 62.2, spin: -1, curl: 2 },
+      { aimX: -0.48, power: 62.0, spin: 1, curl: 1 },
+      { aimX:  0.48, power: 62.0, spin: -1, curl: 1 },
+      { aimX:  0.00, power: 62.0, spin: 1, curl: 0 },
+      { aimX: -1.55, power: 63.0, spin: 1, curl: 2 },
+      { aimX:  1.55, power: 63.0, spin: -1, curl: 2 },
+      { aimX:  0.00, power: 49.0, spin: 1, curl: 1 }
+    ];
+
+    const ranked = getHouseRanking();
+    for (const rt of ranked.filter(r => r.stone.team === 0).slice(0, 3)) {
+      const tx = rt.stone.x;
+      candidates.push({ aimX: tx - 0.18, power: 86, spin: 1, curl: 1 });
+      candidates.push({ aimX: tx + 0.18, power: 86, spin: -1, curl: 1 });
+      candidates.push({ aimX: tx, power: 93, spin: 1, curl: 0 });
+    }
+
+    let best = candidates[0], bestVal = -1e9;
+    for (const c of candidates) {
+      const clampedAim = Math.max(-3.1, Math.min(3.1, c.aimX));
+      const val = simulateCandidate(clampedAim, c.power, c.spin, c.curl);
+      if (val > bestVal) { bestVal = val; best = { ...c, aimX: clampedAim }; }
+    }
+
+    const noise = {
+      easy:   { aim: 0.44, power: 5.5, sweepProb: 0.25 },
+      medium: { aim: 0.18, power: 2.5, sweepProb: 0.65 },
+      hard:   { aim: 0.05, power: 0.9, sweepProb: 0.95 }
+    }[state.diff];
+
+    const finalAim = Math.max(-3.15, Math.min(3.15, best.aimX + (Math.random() - 0.5) * 2 * noise.aim));
+    const finalPower = Math.max(30, Math.min(100, best.power + (Math.random() - 0.5) * 2 * noise.power));
+
+    state.aimX = finalAim;
+    state.power = finalPower;
+    state.spinDir = best.spin;
+    state.curlLevel = best.curl;
+    state.aiWillSweep = (finalPower < best.power - 0.4) && (Math.random() < noise.sweepProb);
+    state.aiSweepTargetY = TEE_Y - 0.8;
+
+    syncControlsUI();
+    const label = finalPower > 75 ? '击打 (Takeout)' : finalPower < 55 ? '防守 (Guard)' : '旋进 (Draw)';
+    showToast(`黄队 AI：${label}`, 1500);
+    launchStone(finalAim, finalPower, best.spin, best.curl);
+  }
+
+  // ==================== UI UPDATES ====================
+  function renderScoreboard() {
+    const cols = Math.max(state.totalEnds, state.scores.length + (state.isExtraEnd ? 1 : 0));
+    let html = '<thead><tr><th>队</th>';
+    for (let i = 1; i <= cols; i++) {
+      html += `<th class="${i === state.end ? 'sb-cur' : ''}">${i > state.totalEnds ? 'EE' : i}</th>`;
+    }
+    html += '<th class="sb-total">总</th></tr></thead><tbody>';
+
+    for (let t = 0; t < 2; t++) {
+      const name = t === 0 ? '红' : (state.mode === 'ai' ? 'AI' : '黄');
+      const ham = state.hammer === t ? '<span class="hammer-tag">后</span>' : '';
+      html += `<tr><td><span class="sb-team"><span class="dot ${t === 0 ? 'red' : 'yellow'}"></span>${name}${ham}</span></td>`;
+      for (let i = 0; i < cols; i++) {
+        const val = state.scores[i] ? state.scores[i][t] : (i + 1 === state.end ? '·' : '');
+        html += `<td class="${(i + 1) === state.end ? 'sb-cur' : ''}">${val}</td>`;
+      }
+      html += `<td class="sb-total">${state.totals[t]}</td></tr>`;
+    }
+    html += '</tbody>';
+    scoreTable.innerHTML = html;
+  }
+
+  function updateBanner() {
+    endBadge.textContent = state.isExtraEnd ? '加赛局 (EE)' : `第 ${state.end}/${state.totalEnds} 局`;
+    turnDot.className = `dot ${state.turnTeam === 0 ? 'red' : 'yellow'}`;
+    turnText.textContent = state.turnTeam === 0 ? '红队投壶' : (state.mode === 'ai' ? '黄队 AI 思考中' : '黄队投壶');
+  }
+
+  function updateRackAndMeasure() {
+    const buildRack = (el, team) => {
+      const rem = state.stonesPerTeam - state.thrownCount[team];
+      let html = '';
+      for (let i = 0; i < state.stonesPerTeam; i++) {
+        html += `<span class="rack-stone ${team === 0 ? 'red' : 'yellow'} ${i >= rem ? 'used' : ''}"></span>`;
+      }
+      el.innerHTML = html;
+    };
+    buildRack(rackRed, 0);
+    buildRack(rackYellow, 1);
+
+    const sc = evaluateHouseScore();
+    if (sc.ranked.length === 0) {
+      liveScoreTag.textContent = '暂无得分';
+      liveScoreTag.style.color = '#94a3b8';
+      measureList.textContent = '大本营内暂无冰壶';
+      return;
+    }
+    const isStealNow = sc.team !== state.hammer;
+    liveScoreTag.textContent = `${sc.team === 0 ? '红' : '黄'} +${sc.points}${isStealNow ? ' 偷分' : ''}`;
+    liveScoreTag.style.color = sc.team === 0 ? '#fca5a5' : '#fde047';
+
+    measureList.innerHTML = sc.ranked.slice(0, 4).map((item, idx) => {
+      const scoring = item.stone.team === sc.team && idx < sc.points;
+      const dot = `<span class="dot ${item.stone.team === 0 ? 'red' : 'yellow'}" style="width:7px;height:7px;margin-right:4px;"></span>`;
+      return `<div>#${idx + 1} ${dot}${item.stone.team === 0 ? '红' : '黄'} <b>${item.dist.toFixed(2)}m</b>${scoring ? ' <span style="color:#4ade80;">✓</span>' : ''}</div>`;
+    }).join('');
+  }
+
+  function syncControlsUI() {
+    aimSlider.value = state.aimX.toFixed(2);
+    aimVal.textContent = `${state.aimX >= 0 ? '+' : ''}${state.aimX.toFixed(2)} m`;
+    btnCCW.classList.toggle('active', state.spinDir === -1);
+    btnCW.classList.toggle('active', state.spinDir === 1);
+    document.querySelectorAll('[data-curl]').forEach(b => {
+      b.classList.toggle('active', parseInt(b.dataset.curl, 10) === state.curlLevel);
+    });
+    const dirTxt = state.curlLevel === 0 ? '无旋转' : (state.spinDir === 1 ? '↻ 右拐' : '↺ 左拐');
+    spinSummary.textContent = `${dirTxt} · ${CURL_NAMES[state.curlLevel]}`;
+
+    powerSlider.value = state.power.toFixed(1);
+    const zone = state.power < 56.5 ? '防守' : state.power < 74.5 ? '进营' : '击打';
+    powerVal.textContent = `${Math.round(state.power)}% · ${zone}`;
+    powerFill.style.width = `${((state.power - 25) / 75) * 100}%`;
+  }
+
+  function setControlsDisabled(disabled) {
+    aimSlider.disabled = disabled;
+    powerSlider.disabled = disabled;
+    btnCCW.disabled = disabled;
+    btnCW.disabled = disabled;
+    btnChargeThrow.disabled = disabled;
+    btnInstantThrow.disabled = disabled;
+    document.querySelectorAll('[data-curl]').forEach(b => b.disabled = disabled);
+  }
+
+  // ==================== RENDERING ====================
+  function drawIceContent(toScreen, scale, isLoupe) {
+    const tl = toScreen(-HALF_W, SHEET_LEN);
+    const br = toScreen(HALF_W, 0);
+    const sx = tl.x, sy = tl.y, sw = br.x - tl.x, sh = br.y - tl.y;
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(sx - 6, sy - 6, sw + 12, sh + 12);
+    ctx.fillStyle = state.icePattern || '#e8f4fc';
+    ctx.fillRect(sx, sy, sw, sh);
+
+    const sheen = ctx.createLinearGradient(sx, 0, sx + sw, 0);
+    sheen.addColorStop(0, 'rgba(148,197,235,0.22)');
+    sheen.addColorStop(0.3, 'rgba(255,255,255,0.16)');
+    sheen.addColorStop(0.7, 'rgba(255,255,255,0.12)');
+    sheen.addColorStop(1, 'rgba(148,197,235,0.24)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(sx, sy, sw, sh);
+
+    if (state.fgzEnabled) {
+      const ft = toScreen(-HALF_W, TEE_Y), fb = toScreen(HALF_W, FAR_HOG_Y);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+      ctx.fillRect(ft.x, ft.y, fb.x - ft.x, fb.y - ft.y);
+    }
+
+    const tee = toScreen(0, TEE_Y);
+    [
+      { r: R12, color: '#1d4ed8' },
+      { r: R8,  color: '#f8fafc' },
+      { r: R4,  color: '#dc2626' },
+      { r: RBTN, color: '#f8fafc' }
+    ].forEach(rg => {
+      ctx.beginPath();
+      ctx.arc(tee.x, tee.y, rg.r * scale, 0, Math.PI * 2);
+      ctx.fillStyle = rg.color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+
+    const ct = toScreen(0, BACK_Y + 0.5), cb = toScreen(0, 0.8);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(ct.x, ct.y); ctx.lineTo(cb.x, cb.y); ctx.stroke();
+
+    const drawHLine = (wy, color, lw, label) => {
+      const l = toScreen(-HALF_W, wy), r = toScreen(HALF_W, wy);
+      ctx.strokeStyle = color; ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(r.x, r.y); ctx.stroke();
+      if (label && scale > 18) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.fillText(label, l.x + 5, l.y - 3);
+      }
+    };
+    drawHLine(BACK_Y, '#0f172a', 2, 'BACK');
+    drawHLine(TEE_Y, 'rgba(15,23,42,0.45)', 1.2, 'TEE');
+    drawHLine(FAR_HOG_Y, '#dc2626', Math.max(2.5, scale * 0.08), 'HOG LINE');
+    drawHLine(NEAR_HOG_Y, '#dc2626', Math.max(2.5, scale * 0.08), 'HOG LINE');
+
+    const hack = toScreen(0, 0.85);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(hack.x - 14, hack.y - 3.5, 28, 7);
+
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+    ctx.strokeRect(sx, sy, sw, sh);
+
+    // Predicted Trajectory & Broom Target
+    if (state.phase === 'aim' || state.phase === 'charging') {
+      const pts = computeTrajectory(state.aimX, state.power, state.spinDir, state.curlLevel);
+      if (pts.length > 1) {
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = state.turnTeam === 0 ? 'rgba(230, 57, 70, 0.88)' : 'rgba(217, 119, 6, 0.92)';
+        ctx.lineWidth = isLoupe ? 2.2 : 2.1;
+        ctx.beginPath();
+        const p0 = toScreen(pts[0].x, pts[0].y);
+        ctx.moveTo(p0.x, p0.y);
+        for (let i = 1; i < pts.length; i++) {
+          const pi = toScreen(pts[i].x, pts[i].y);
+          ctx.lineTo(pi.x, pi.y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const last = pts[pts.length - 1];
+        const pl = toScreen(last.x, last.y);
+        ctx.beginPath();
+        ctx.arc(pl.x, pl.y, SR * scale, 0, Math.PI * 2);
+        ctx.fillStyle = state.turnTeam === 0 ? 'rgba(230,57,70,0.22)' : 'rgba(244,185,66,0.28)';
+        ctx.fill();
+        ctx.strokeStyle = state.turnTeam === 0 ? '#e63946' : '#d97706';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const bm = toScreen(state.aimX, TEE_Y);
+      ctx.save();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(bm.x - 9, bm.y); ctx.lineTo(bm.x + 9, bm.y); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(bm.x, bm.y, 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      drawStone(toScreen, scale, { team: state.turnTeam, x: 0, y: RELEASE_Y, angle: 0 }, 0.92);
+    }
+
+    for (const rp of state.ripples) {
+      const p = toScreen(rp.x, rp.y);
+      ctx.beginPath(); ctx.arc(p.x, p.y, rp.r * scale, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(56,189,248,${rp.alpha})`; ctx.lineWidth = 2; ctx.stroke();
+    }
+    for (const pt of state.particles) {
+      const p = toScreen(pt.x, pt.y);
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.beginPath(); ctx.arc(p.x, p.y, pt.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const s of state.stones) {
+      if (s.inPlay) drawStone(toScreen, scale, s, 1.0);
+    }
+
+    if (state.sweeping && state.activeStone && state.activeStone.inPlay) {
+      const st = state.activeStone;
+      const spd = Math.hypot(st.vx, st.vy);
+      if (spd > 0.08) {
+        const ux = st.vx / spd, uy = st.vy / spd;
+        const osc = Math.sin(performance.now() * 0.035) * 0.2;
+        const px = st.x + ux * (SR * 2.0) - uy * osc;
+        const py = st.y + uy * (SR * 2.0) + ux * osc;
+        const sc = toScreen(px, py);
+        ctx.save();
+        ctx.translate(sc.x, sc.y);
+        ctx.rotate(Math.atan2(ux, uy));
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.38)';
+        ctx.beginPath(); ctx.ellipse(0, 0, SR * scale * 1.15, SR * scale * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-SR * scale * 0.9, -3.5, SR * scale * 1.8, 7);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-SR * scale * 0.72, -2, SR * scale * 1.44, 4);
+        ctx.restore();
+      }
+    }
+
+    // Caliper distance ring & rank badges on House (both main & loupe)
+    const ranked = getHouseRanking();
+    if (ranked.length > 0) {
+      const best = ranked[0];
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = best.stone.team === 0 ? 'rgba(230,57,70,0.75)' : 'rgba(244,185,66,0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(tee.x, tee.y, best.dist * scale, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      if (isLoupe || scale >= 24) {
+        ranked.slice(0, 3).forEach((item, idx) => {
+          const sp = toScreen(item.stone.x, item.stone.y);
+          const bx = sp.x + SR * scale * 0.85, by = sp.y - SR * scale * 0.85;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.beginPath(); ctx.arc(bx, by, 7.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(idx + 1, bx, by);
+          ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+        });
+      }
+    }
+  }
+
+  function drawStone(toScreen, scale, s, alpha) {
+    const p = toScreen(s.x, s.y);
+    const r = Math.max(4.5, SR * scale);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(p.x, p.y);
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+    ctx.beginPath(); ctx.arc(1.2, 2.2, r * 1.03, 0, Math.PI * 2); ctx.fill();
+
+    const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    grad.addColorStop(0, '#94a3b8');
+    grad.addColorStop(0.75, '#475569');
+    grad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
+    ctx.lineWidth = Math.max(1, r * 0.1);
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.fillStyle = s.team === 0 ? '#e63946' : '#f4b942';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.64, 0, Math.PI * 2); ctx.fill();
+
+    ctx.rotate(s.angle);
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.14, -r * 0.42, r * 0.28, r * 0.72, r * 0.12);
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = s.team === 0 ? '#991b1b' : '#b45309';
+    ctx.beginPath(); ctx.arc(0, -r * 0.28, r * 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, view.w, view.h);
+    ctx.save();
+    if (state.shake > 0.1) {
+      ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    }
+
+    // 1. Primary Centered Full Overhead Ice Sheet
+    ctx.save();
+    drawIceContent(worldToSheet, view.sheet.scale, false);
+    ctx.restore();
+
+    // 2. Compact Corner House Loupe (Never squeezes main sheet)
+    if (view.loupe.active) {
+      const l = view.loupe;
+      const lm = getLoupeMetrics();
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(l.x, l.y, l.w, l.h, 10);
+      ctx.fillStyle = '#0a1529';
+      ctx.fill();
+      ctx.clip();
+
+      drawIceContent(worldToLoupe, lm.scale, true);
+
+      ctx.fillStyle = 'rgba(10, 19, 37, 0.92)';
+      ctx.fillRect(l.x, l.y, l.w, lm.headerH);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText('🔍 大本营小窗 (可瞄准)', l.x + 8, l.y + 16);
+      ctx.restore();
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(l.x, l.y, l.w, l.h, 10);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // ==================== MAIN GAME LOOP ====================
+  let lastTime = 0, rafId = null;
+
+  function loop(ts) {
+    rafId = requestAnimationFrame(loop);
+    if (!lastTime) lastTime = ts;
+    const rawDt = Math.min(0.033, (ts - lastTime) / 1000);
+    lastTime = ts;
+
+    if (state.paused) {
+      Sound.setSlide(0, false);
+      render();
+      return;
+    }
+
+    if (state.phase === 'charging') {
+      state.power += state.chargeDir * 74 * rawDt;
+      if (state.power >= 100) { state.power = 100; state.chargeDir = -1; }
+      if (state.power <= 25)  { state.power = 25;  state.chargeDir = 1; }
+      syncControlsUI();
+    }
+
+    if (state.phase === 'moving') {
+      state.shotElapsed += rawDt;
+
+      if (state.mode === 'ai' && state.turnTeam === 1 && state.activeStone && state.activeStone.inPlay) {
+        const y = state.activeStone.y;
+        const spd = Math.hypot(state.activeStone.vx, state.activeStone.vy);
+        state.sweeping = state.aiWillSweep && y > FAR_HOG_Y - 2 && y < state.aiSweepTargetY && spd > 0.25 && state.sweepEnergy > 5;
+      }
+
+      if (state.sweeping && state.sweepEnergy > 0) {
+        state.sweepEnergy = Math.max(0, state.sweepEnergy - 34 * rawDt);
+        if (state.sweepEnergy <= 0) state.sweeping = false;
+      } else {
+        state.sweeping = false;
+      }
+      sweepBarFill.style.width = `${state.sweepEnergy}%`;
+      sweepPctText.textContent = `${Math.round(state.sweepEnergy)}%`;
+      btnSweepHold.textContent = state.sweeping ? '🔥 刷冰中…' : '按住刷冰';
+
+      const subDt = rawDt / SUBSTEPS;
+      let anyMoving = false, maxSpd = 0;
+
+      for (let step = 0; step < SUBSTEPS; step++) {
+        for (const s of state.stones) {
+          if (!s.inPlay) continue;
+          const spd = Math.hypot(s.vx, s.vy);
+          if (spd > 0.015) {
+            stepStoneKinematics(s, subDt, state.sweeping && s === state.activeStone);
+            anyMoving = true;
+            if (spd > maxSpd) maxSpd = spd;
+          }
+        }
+        resolveCollisions(state.stones, true);
+        checkBounds(state.stones, true);
+      }
+
+      Sound.setSlide(maxSpd, state.sweeping);
+
+      if (state.sweeping && state.activeStone && state.activeStone.inPlay && Math.random() < 0.65) {
+        const st = state.activeStone;
+        state.particles.push({
+          x: st.x + (Math.random() - 0.5) * 0.30,
+          y: st.y + 0.32 + (Math.random() - 0.5) * 0.12,
+          vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.2,
+          life: 0.32, maxLife: 0.32, color: '#7dd3fc', size: 2
+        });
+      }
+
+      if (!anyMoving || state.shotElapsed > 16) {
+        for (const s of state.stones) { s.vx = 0; s.vy = 0; }
+        onAllStonesStopped();
+      }
+    }
+
+    state.shake *= 0.86;
+    for (let i = state.ripples.length - 1; i >= 0; i--) {
+      const rp = state.ripples[i];
+      rp.r += 1.6 * rawDt; rp.alpha -= 2.2 * rawDt;
+      if (rp.alpha <= 0) state.ripples.splice(i, 1);
+    }
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx * rawDt; pt.y += pt.vy * rawDt; pt.life -= rawDt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+
+    render();
+  }
+
+  // ==================== INPUT & FOCUS-SAFE EVENT HANDLERS ====================
+  let draggingAim = false;
+  function updateAimFromPointer(clientX, clientY) {
+    if (state.phase !== 'aim' || state.paused) return;
+    const rect = canvas.getBoundingClientRect();
+    const sx = clientX - rect.left, sy = clientY - rect.top;
+    const l = view.loupe;
+    const inLoupe = l.active && sx >= l.x && sx <= l.x + l.w && sy >= l.y && sy <= l.y + l.h;
+    const w = inLoupe ? loupeToWorld(sx, sy) : sheetToWorld(sx, sy);
+    const dy = Math.max(1.8, w.y - RELEASE_Y);
+    const projectedX = (w.x / dy) * (TEE_Y - RELEASE_Y);
+    // Only modifies aimX, never power!
+    state.aimX = Math.max(-3.15, Math.min(3.15, projectedX));
+    syncControlsUI();
+  }
+
+  // Clicking anywhere on document blurs focused buttons so Space/Enter never misfire
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('select')) blurActive();
+  }, true);
+
+  canvas.addEventListener('pointerdown', (e) => {
+    Sound.init();
+    if (state.paused) return;
+    if (state.phase === 'aim') {
+      draggingAim = true;
+      updateAimFromPointer(e.clientX, e.clientY);
+    } else if (state.phase === 'moving' && !(state.mode === 'ai' && state.turnTeam === 1)) {
+      if (state.sweepEnergy > 0) state.sweeping = true;
+    }
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (draggingAim && state.phase === 'aim') updateAimFromPointer(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointerup', () => {
+    draggingAim = false;
+    if (state.phase === 'charging') releaseCharge();
+    if (state.phase === 'moving' && !(state.mode === 'ai' && state.turnTeam === 1)) state.sweeping = false;
+  });
+  window.addEventListener('blur', () => {
+    draggingAim = false;
+    state.sweeping = false;
+    if (state.phase === 'charging') releaseCharge();
+  });
+
+  aimSlider.addEventListener('input', () => {
+    if (state.phase !== 'aim') return;
+    state.aimX = parseFloat(aimSlider.value); syncControlsUI();
+  });
+  aimSlider.addEventListener('change', blurActive);
+
+  powerSlider.addEventListener('input', () => {
+    if (state.phase !== 'aim') return;
+    state.power = parseFloat(powerSlider.value); syncControlsUI();
+  });
+  powerSlider.addEventListener('change', blurActive);
+
+  btnCCW.addEventListener('click', () => {
+    if (state.phase !== 'aim') return;
+    state.spinDir = -1; if (state.curlLevel === 0) state.curlLevel = 2;
+    syncControlsUI(); blurActive();
+  });
+  btnCW.addEventListener('click', () => {
+    if (state.phase !== 'aim') return;
+    state.spinDir = 1; if (state.curlLevel === 0) state.curlLevel = 2;
+    syncControlsUI(); blurActive();
+  });
+  document.querySelectorAll('[data-curl]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (state.phase !== 'aim') return;
+      state.curlLevel = parseInt(btn.dataset.curl, 10);
+      syncControlsUI(); blurActive();
+    });
+  });
+
+  function stepCurlByKey(delta) {
+    const curSigned = state.curlLevel === 0 ? 0 : state.spinDir * state.curlLevel;
+    const next = Math.max(-3, Math.min(3, curSigned + delta));
+    if (next === 0) {
+      state.curlLevel = 0;
+    } else {
+      state.spinDir = next > 0 ? 1 : -1;
+      state.curlLevel = Math.abs(next);
+    }
+    syncControlsUI();
+  }
+
+  function beginCharge() {
+    if (state.phase !== 'aim' || state.paused) return;
+    Sound.init();
+    blurActive();
+    state.phase = 'charging';
+    state.chargeDir = 1;
+    btnChargeThrow.classList.add('charging');
+    btnChargeThrow.textContent = '🔥 松开发射！';
+  }
+  function releaseCharge() {
+    if (state.phase !== 'charging') return;
+    btnChargeThrow.classList.remove('charging');
+    btnChargeThrow.textContent = '🎯 按住蓄力投';
+    launchStone(state.aimX, state.power, state.spinDir, state.curlLevel);
+  }
+
+  btnChargeThrow.addEventListener('pointerdown', (e) => { e.preventDefault(); beginCharge(); });
+  btnInstantThrow.addEventListener('click', () => {
+    blurActive();
+    if (state.phase !== 'aim' || state.paused) return;
+    launchStone(state.aimX, state.power, state.spinDir, state.curlLevel);
+  });
+
+  btnSweepHold.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); blurActive();
+    if (state.phase === 'moving' && !(state.mode === 'ai' && state.turnTeam === 1) && state.sweepEnergy > 0) {
+      state.sweeping = true;
+    }
+  });
+
+  btnToggleLoupe.addEventListener('click', () => {
+    state.showLoupe = !state.showLoupe;
+    btnToggleLoupe.textContent = state.showLoupe ? '🔍 放大镜: 开' : '🔍 放大镜: 关';
+    resizeCanvas();
+    blurActive();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (setupModal.classList.contains('open') || endModal.classList.contains('open')) return;
+    if (e.code === 'KeyP') { e.preventDefault(); togglePause(); return; }
+    if (state.paused) return;
+
+    if (state.phase === 'aim') {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        e.preventDefault();
+        state.aimX = Math.max(-3.15, state.aimX - 0.06); syncControlsUI();
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        e.preventDefault();
+        state.aimX = Math.min(3.15, state.aimX + 0.06); syncControlsUI();
+      } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault();
+        state.power = Math.min(100, state.power + 1.5); syncControlsUI();
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        e.preventDefault();
+        state.power = Math.max(25, state.power - 1.5); syncControlsUI();
+      } else if (e.code === 'KeyQ') {
+        e.preventDefault(); stepCurlByKey(-1);
+      } else if (e.code === 'KeyE') {
+        e.preventDefault(); stepCurlByKey(1);
+      } else if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault(); blurActive(); beginCharge();
+      } else if (e.code === 'Enter' && !e.repeat) {
+        e.preventDefault(); blurActive();
+        launchStone(state.aimX, state.power, state.spinDir, state.curlLevel);
+      }
+    } else if (state.phase === 'moving' && e.code === 'Space') {
+      e.preventDefault();
+      if (!(state.mode === 'ai' && state.turnTeam === 1) && state.sweepEnergy > 0) {
+        state.sweeping = true;
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') {
+      if (state.phase === 'charging') { e.preventDefault(); releaseCharge(); }
+      if (state.phase === 'moving') state.sweeping = false;
+    }
+  });
+
+  function togglePause() {
+    if (state.phase === 'end_over' || state.phase === 'match_over') return;
+    state.paused = !state.paused;
+    pauseModal.classList.toggle('open', state.paused);
+    document.getElementById('btnPause').textContent = state.paused ? '▶ 继续' : '⏸ 暂停';
+    blurActive();
+  }
+
+  document.getElementById('btnSound').addEventListener('click', (e) => {
+    Sound.init();
+    e.currentTarget.textContent = Sound.toggle() ? '🔊' : '🔇';
+    blurActive();
+  });
+  document.getElementById('btnPause').addEventListener('click', togglePause);
+  document.getElementById('btnResume').addEventListener('click', togglePause);
+  document.getElementById('btnPauseRestart').addEventListener('click', startNewMatch);
+  document.getElementById('btnSettings').addEventListener('click', () => {
+    setupModal.classList.add('open'); blurActive();
+  });
+  document.getElementById('btnCloseSetup').addEventListener('click', () => {
+    setupModal.classList.remove('open'); blurActive();
+  });
+  document.getElementById('btnRestart').addEventListener('click', startNewMatch);
+  document.getElementById('btnStartMatch').addEventListener('click', startNewMatch);
+  document.getElementById('btnEndRestart').addEventListener('click', startNewMatch);
+  document.getElementById('btnNextEnd').addEventListener('click', () => {
+    endModal.classList.remove('open');
+    blurActive();
+    if (state.phase === 'match_over') {
+      startNewMatch();
+    } else {
+      state.end++;
+      if (state.end > state.totalEnds) state.isExtraEnd = true;
+      beginEnd();
+    }
+  });
+  optMode.addEventListener('change', () => {
+    aiDiffRow.style.display = optMode.value === 'ai' ? 'block' : 'none';
+  });
+
+  // ==================== INIT ====================
+  window.addEventListener('resize', resizeCanvas);
+  window.onload = () => {
+    resizeCanvas();
+    createIcePattern();
+    startNewMatch();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  };
+})();
 </script>
 </body>
 </html>
